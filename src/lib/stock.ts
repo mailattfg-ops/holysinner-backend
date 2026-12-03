@@ -13,7 +13,7 @@ export function mergeQty(lines: { variantId: string; qty: number }[]) {
   return [...qty].map(([variantId, n]) => ({ variantId, qty: n }))
 }
 
-const COLUMN ={ store: 'stockOffline', online: 'stockOnline' } as const
+const COLUMN = { store: 'stockOffline', online: 'stockOnline' } as const
 const WHERE = { store: 'the store', online: 'online' } as const
 
 // The only place variant balances change. Locks the rows (in SKU order, so parallel tills can't deadlock), applies

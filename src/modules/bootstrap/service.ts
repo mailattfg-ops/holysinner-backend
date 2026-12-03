@@ -1,16 +1,13 @@
-import { sql } from 'drizzle-orm'
-import { db } from '../../db'
-import { purchases } from '../../db/schema'
-import { canRead, productsFor, READ, salesFor } from '../../lib/access'
+import { billsFor, canRead, productsFor, READ } from '../../lib/access'
 import { publicUser, type UserRow } from '../../lib/auth'
 import type { ModuleKey } from '../../shared/types'
 import { listActivity } from '../activity/service'
 import { listProducts, listSuppliers, listVariants } from '../catalog/service'
 import { listCustomers } from '../customers/service'
 import { listExpenses, listSalaries } from '../finance/service'
-import { listPurchases } from '../purchases/service'
+import { listPurchases, supplierDues } from '../purchases/service'
 import { listReturns } from '../returns/service'
-import { listCreditNotes, listSales } from '../sales/service'
+import { listCreditNotes, recentSales } from '../sales/service'
 import { listOffers, getSettings } from '../settings/service'
 import { listTransfers } from '../stock/service'
 import { listTrips } from '../trips/service'
@@ -21,17 +18,14 @@ type PublicUser = ReturnType<typeof publicUser>
 
 // Everyone needs names and avatars for bills, trips and the feed; the rest of a profile only where a screen uses it.
 function directory(viewer: UserRow, list: PublicUser[]) {
-  const full = canRead(viewer.modules, ['users'])
+  const full = canRead(viewer.modules, READ.profiles)
   return list.map((u) => (full || u.id === viewer.id ? u : {
     id: u.id, name: u.name, role: u.role, hue: u.hue, active: u.active,
-    ...(canRead(viewer.modules, ['finance']) && { salary: u.salary }), // payroll
+    ...(canRead(viewer.modules, READ.payroll) && { salary: u.salary }),
     // Profit split: an Investor sees only their own share (their own full profile above), as on /investors/summary.
     ...(viewer.role !== 'Investor' && canRead(viewer.modules, READ.money) && u.sharePct && { sharePct: u.sharePct }),
   }))
 }
-
-const supplierDues = async () =>
-  Number((await db.select({ due: sql<string>`coalesce(sum(${purchases.total} - ${purchases.paid}), 0)` }).from(purchases))[0]!.due)
 
 interface Slice { readers?: readonly ModuleKey[]; load: (viewer: UserRow) => Promise<unknown>; empty?: unknown }
 
@@ -43,11 +37,11 @@ const SLICES: Record<string, Slice> = {
   products: { load: async (v) => productsFor(v, await listProducts()) },
   variants: { load: () => listVariants() },
   customers: { readers: READ.customers, load: () => listCustomers() },
-  sales: { readers: READ.sales, load: async (v) => salesFor(v, await listSales()) },
+  sales: { readers: READ.sales, load: async (v) => billsFor(v, await recentSales()) },
   returns: { readers: READ.returns, load: () => listReturns() },
   creditNotes: { readers: READ.creditNotes, load: () => listCreditNotes() },
   suppliers: { readers: READ.suppliers, load: () => listSuppliers() },
-  purchases: { readers: READ.purchases, load: () => listPurchases() },
+  purchases: { readers: READ.purchases, load: async (v) => billsFor(v, await listPurchases()) },
   trips: { readers: READ.trips, load: () => listTrips() },
   transfers: { readers: READ.transfers, load: () => listTransfers() },
   expenses: { readers: READ.money, load: () => listExpenses() },

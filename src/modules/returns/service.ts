@@ -1,20 +1,19 @@
 import { asc, desc, eq, sql } from 'drizzle-orm'
 import type { z } from 'zod'
-import { db } from '../../db'
-import { creditNotes, returns, saleItems, sales } from '../../db/schema'
+import { db, type Tx } from '../../db'
+import { creditNotes, customers, returns, saleItems, sales } from '../../db/schema'
 import { audit } from '../../lib/audit'
 import type { UserRow } from '../../lib/auth'
 import { reserve } from '../../lib/counters'
 import { AppError, notFound } from '../../lib/errors'
 import { applyMoves, mergeQty } from '../../lib/stock'
-import { returnAmounts } from '../../shared/billing'
+import { cashRefundable, pointsToReverse, RETURN_ACTION, returnAmounts } from '../../shared/billing'
 import type { returnInput } from '../../shared/schemas'
 import { toSale } from '../sales/service'
 
 type ItemRow = typeof saleItems.$inferSelect
 type ReturnRow = typeof returns.$inferSelect
 
-const ACTION = { refund: 'Refund', exchange: 'Exchange', 'credit-note': 'Credit note issued' } as const
 const toReturn = (r: ReturnRow) => ({ ...r, date: r.date.toISOString() })
 
 // Each picked line must be on the bill and not returned already. It refunds its pro-rata share of what was paid,
@@ -31,19 +30,28 @@ function returnLines(items: ItemRow[], sale: { invoiceNo: string; total: number;
   return lines.map((l, i) => ({ ...l, amount: amounts[i]! }))
 }
 
-// One return = one transaction: stock back to the bill's channel, returned qty and status on the bill,
-// the credit note (if any), the return row and the audit row. Lock order: counters → bill → variants.
+// An exchange issues a credit note too: the POS applies it to the replacement bill, and anything left stays on it.
+const ISSUES_NOTE: Record<z.infer<typeof returnInput>['mode'], boolean> = { refund: false, exchange: true, 'credit-note': true }
+
+// One return = one transaction: stock back to the bill's channel, returned qty and status on the bill, the bill's
+// loyalty points taken back pro-rata, the credit note (if any), the return row and the audit row.
+// Lock order: counters → bill → variants → customer (checkout also locks variants before the customer).
 export function processReturn(by: UserRow, input: z.infer<typeof returnInput>) {
   return db.transaction(async (tx) => {
     const id = `r${await reserve(tx, 'return')}`
-    const creditNoteNo = input.mode === 'credit-note' ? `CN-${await reserve(tx, 'cn')}` : null
+    const creditNoteNo = ISSUES_NOTE[input.mode] ? `CN-${await reserve(tx, 'cn')}` : null
     const [sale] = await tx.select().from(sales).where(eq(sales.id, input.saleId)).for('update')
     if (!sale) throw notFound('Bill')
     const items = await tx.select().from(saleItems).where(eq(saleItems.saleId, sale.id)).orderBy(asc(saleItems.id)).for('update')
     // The bill row is locked above, so two returns of the same bill can't both count the same earlier refunds.
-    const [{ refunded }] = await tx.select({ refunded: sql<number>`coalesce(sum(${returns.amount}), 0)`.mapWith(Number) }).from(returns).where(eq(returns.saleId, sale.id))
+    const earlier = await tx.select({ mode: returns.mode, amount: returns.amount }).from(returns).where(eq(returns.saleId, sale.id))
+    const refunded = earlier.reduce((t, r) => t + r.amount, 0)
     const lines = returnLines(items, sale, mergeQty(input.items), refunded)
     const amount = lines.reduce((t, l) => t + l.amount, 0)
+    const cashLeft = cashRefundable(sale, earlier)
+    if (input.mode === 'refund' && amount > cashLeft) {
+      throw new AppError('refund_limit', `Only ₹${cashLeft} of this bill was paid by cash, UPI or card and can be refunded. It was paid with a credit note, so return it as a credit note or an exchange.`)
+    }
 
     const stock = await applyMoves(tx, by.id, lines.map((l) => ({ variantId: l.variantId, channel: sale.channel, qty: l.qty, kind: 'return' as const, refId: id })))
     for (const l of lines) {
@@ -52,6 +60,7 @@ export function processReturn(by: UserRow, input: z.infer<typeof returnInput>) {
     }
     const status = items.every((i) => i.returnedQty >= i.qty) ? 'returned' : 'partial-return'
     const [updatedSale] = await tx.update(sales).set({ status }).where(eq(sales.id, sale.id)).returning()
+    const customer = await takeBackPoints(tx, sale, refunded, amount)
     const [creditNote] = creditNoteNo
       ? await tx.insert(creditNotes).values({ no: creditNoteNo, customerId: sale.customerId, amount, balance: amount }).returning()
       : []
@@ -59,9 +68,18 @@ export function processReturn(by: UserRow, input: z.infer<typeof returnInput>) {
       id, saleId: sale.id, items: lines.map(({ variantId, qty, amount: a }) => ({ variantId, qty, amount: a })),
       mode: input.mode, amount, creditNoteNo, reason: input.reason, userId: by.id,
     }).returning()
-    await audit(tx, { userId: by.id, action: ACTION[input.mode], detail: `${sale.invoiceNo} · ₹${amount}`, entity: 'return', entityId: id })
-    return { return: toReturn(row!), sale: toSale(updatedSale!, items), variants: [...stock.values()], creditNote }
+    await audit(tx, { userId: by.id, action: RETURN_ACTION[input.mode], detail: `${sale.invoiceNo} · ₹${amount}${creditNoteNo ? ` · ${creditNoteNo}` : ''}`, entity: 'return', entityId: id })
+    return { return: toReturn(row!), sale: toSale(updatedSale!, items), variants: [...stock.values()], creditNote, customer }
   })
+}
+
+// Points already spent can't be taken back: the balance stops at 0 (at most the 1% the bill earned is kept).
+async function takeBackPoints(tx: Tx, sale: { customerId: string | null; total: number; pointsEarned: number }, refundedBefore: number, refundedNow: number) {
+  const points = pointsToReverse(sale, refundedBefore, refundedNow)
+  if (!sale.customerId || !points) return undefined
+  const [c] = await tx.update(customers).set({ loyaltyPoints: sql`greatest(0, ${customers.loyaltyPoints} - ${points})` })
+    .where(eq(customers.id, sale.customerId)).returning()
+  return c
 }
 
 export const listReturns = async () => (await db.select().from(returns).orderBy(desc(returns.date), desc(returns.id))).map(toReturn)

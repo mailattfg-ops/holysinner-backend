@@ -13,8 +13,11 @@ export const REFRESH_DAYS = 30
 export const hashPin = (pin: string) => hash(pin)
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex')
 
+// Every refresh adds a row, so a device makes ~3000 a month. Expired ones can never be used again (an expired
+// cookie is a plain 401 either way), so this user's are dropped whenever a new one is issued.
 async function issueTokens(userId: string) {
   const refresh = randomBytes(32).toString('hex')
+  await db.delete(refreshTokens).where(and(eq(refreshTokens.userId, userId), lte(refreshTokens.expiresAt, new Date())))
   await db.insert(refreshTokens).values({ tokenHash: sha256(refresh), userId, expiresAt: new Date(Date.now() + REFRESH_DAYS * 86400000) })
   return { accessToken: await signAccess(userId), refresh }
 }

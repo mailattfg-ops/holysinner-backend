@@ -72,6 +72,7 @@ export interface Sale {
   discount: number // bill discount + offer
   offerCode?: string
   pointsRedeemed: number // rupee value
+  pointsEarned: number // loyalty points this bill gave the customer (0 for a walk-in); returns take them back pro-rata
   taxTotal: number
   total: number // payable
   payments: { mode: PayMode; amount: number }[]
@@ -206,6 +207,7 @@ export interface Settings {
   pointsPer100: number // loyalty points earned per ₹100
   pointValue: number // ₹ per point on redeem
   deadStockDays: number
+  maxDiscountPct: number // manual discount limit at the till, % of the bill (Owner and Manager have none)
 }
 
 export interface ShopifyState {

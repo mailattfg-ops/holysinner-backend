@@ -34,6 +34,19 @@ describe('settings', () => {
     expect(await json(await call('/settings', { token: owner }))).toMatchObject({ pointsPer100: 2 })
   })
 
+  it('refuses numbers too big for their columns with a 400, not a 500', async () => {
+    for (const body of [{ pointValue: 10_000 }, { pointsPer100: 1e9 }, { deadStockDays: 1e9 }]) {
+      expect((await call('/settings', { method: 'PATCH', body, token: owner })).status).toBe(400)
+    }
+    expect((await call('/offers/HUGE', { method: 'PUT', body: { type: 'flat', value: 1e11, minBill: 0 }, token: owner })).status).toBe(400)
+  })
+
+  it('keeps the manual discount limit between 0 and 100%', async () => {
+    expect((await call('/settings', { method: 'PATCH', body: { maxDiscountPct: 101 }, token: owner })).status).toBe(400)
+    const res = await call('/settings', { method: 'PATCH', body: { maxDiscountPct: SETTINGS.maxDiscountPct }, token: owner })
+    expect(await json(res)).toMatchObject({ maxDiscountPct: 10 })
+  })
+
   it('rejects bad input and empty patches', async () => {
     const bad = await call('/settings', { method: 'PATCH', body: { gstin: 'NOTAGSTIN' }, token: owner })
     expect(bad.status).toBe(400)
@@ -82,5 +95,16 @@ describe('offers', () => {
     const clear = { type: 'percent', value: 30, minBill: 0, active: true, description: 'Clearance on dead stock' }
     expect((await call('/offers/CLEAR30', { method: 'PUT', body: clear, token: (await login(PURCHASE)).token })).status).toBe(201)
     expect((await call('/offers/CLEAR30', { method: 'PUT', body: clear, token: (await login(CASHIER)).token })).status).toBe(403)
+  })
+
+  it('inventory staff without Settings can change only CLEAR30, at up to 30% off', async () => {
+    const buyer = (await login(PURCHASE)).token
+    const put = (code: string, body: object) => call(`/offers/${code}`, { method: 'PUT', body, token: buyer })
+    expect((await put('FESTIVE500', { type: 'percent', value: 100, minBill: 0, active: true })).status).toBe(403)
+    expect((await put('CLEAR30', { type: 'percent', value: 100, minBill: 0, active: true })).status).toBe(403)
+    expect((await put('CLEAR30', { type: 'flat', value: 5000, minBill: 0, active: true })).status).toBe(403)
+    expect((await put('CLEAR30', { type: 'percent', value: 30, minBill: 0, active: false })).status).toBe(200) // switch it off
+    const festive = (await json<{ code: string; type: string; value: number }[]>(await call('/offers', { token: owner }))).find((o) => o.code === 'FESTIVE500')
+    expect(festive).toMatchObject({ type: 'flat', value: 500 })
   })
 })

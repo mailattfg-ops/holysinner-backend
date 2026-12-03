@@ -1,4 +1,4 @@
-// Copied from frontend/src/lib/store.ts (pure part). Keep identical; see progress.md "shared code".
+// Revenue, trip cost and P&L maths. Byte-identical in frontend/src/lib/ and backend/src/shared/ (progress.md "shared code").
 import type { Expense, SalaryPayment, Sale, Trip } from './types'
 
 export function saleNet(s: Sale) {

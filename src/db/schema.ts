@@ -20,7 +20,7 @@ export const auditLog = pgTable('audit_log', {
   detail: text().notNull(),
   entity: text(),
   entityId: text(),
-}).enableRLS()
+}, (t) => [index('audit_log_at_idx').on(t.at)]).enableRLS() // the activity feed reads the newest first
 
 export const appLogs = pgTable('app_logs', {
   id: serial().primaryKey(),
@@ -55,7 +55,7 @@ export const refreshTokens = pgTable('refresh_tokens', {
   revoked: boolean().notNull().default(false),
   revokedAt: timestamp({ withTimezone: true }), // tells a just-rotated token (another tab) from a reused old one
   createdAt: at(),
-}).enableRLS()
+}, (t) => [index('refresh_tokens_user_idx').on(t.userId)]).enableRLS() // sign-out-everywhere and the expiry cleanup
 
 // ---------- settings & offers
 export const settings = pgTable('settings', {
@@ -70,6 +70,7 @@ export const settings = pgTable('settings', {
   pointsPer100: integer().notNull(),
   pointValue: numeric({ precision: 6, scale: 2, mode: 'number' }).notNull(),
   deadStockDays: integer().notNull(),
+  maxDiscountPct: integer().notNull().default(10),
 }, (t) => [check('settings_single_row', sql`${t.id} = 1`)]).enableRLS()
 
 export const offers = pgTable('offers', {
@@ -167,6 +168,7 @@ export const sales = pgTable('sales', {
   discount: money().notNull(), // offer + manual
   offerCode: text(),
   pointsRedeemed: money().notNull().default(0), // ₹ value
+  pointsEarned: integer().notNull().default(0), // loyalty points the bill gave; returns take them back pro-rata
   taxTotal: money().notNull(),
   total: money().notNull(),
   payments: jsonb().$type<Payment[]>().notNull(), // read with the sale, never queried alone

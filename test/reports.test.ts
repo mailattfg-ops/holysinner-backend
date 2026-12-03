@@ -24,7 +24,7 @@ const item = (p: Partial<SaleItem>): SaleItem => ({
 })
 const bill = (p: Partial<Sale>): Sale => ({
   id: 's1', invoiceNo: 'HS/26-27/00001', date: '2026-11-01T10:00:00.000Z', channel: 'store', items: [item({})], subtotal: 1000,
-  discount: 0, pointsRedeemed: 0, taxTotal: 47.62, total: 1000, payments: [], cashierId: 'u1', interState: false, status: 'paid', ...p,
+  discount: 0, pointsRedeemed: 0, pointsEarned: 0, taxTotal: 47.62, total: 1000, payments: [], cashierId: 'u1', interState: false, status: 'paid', ...p,
 })
 
 describe('gstReport (shared maths)', () => {

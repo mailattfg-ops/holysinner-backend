@@ -1,9 +1,16 @@
-import type { Offer, ReturnEntry, Sale } from './types'
+import type { Offer, ReturnEntry, Role, Sale } from './types'
 
 // GST on apparel & footwear (Sept 2025 slabs): ≤ ₹2500 per piece → 5%, above → 18%
 export const gstRateFor = (unitPrice: number) => (unitPrice <= 2500 ? 5 : 18)
 
 export const round2 = (n: number) => Math.round(n * 100) / 100
+
+// CGST and SGST halves that always add back up to the tax (the odd paisa goes to SGST). Halving and rounding each
+// side separately prints ₹59.53 + ₹59.53 under a ₹119.05 total.
+export function splitTax(tax: number) {
+  const cgst = round2(tax / 2)
+  return { cgst, sgst: round2(tax - cgst) }
+}
 
 export interface BillLine { price: number; qty: number; gstRate: number }
 
@@ -35,6 +42,10 @@ export function offerDiscountFor(offer: Offer | undefined, subtotal: number) {
   return round2(offer.type === 'percent' ? (subtotal * offer.value) / 100 : Math.min(offer.value, subtotal))
 }
 
+// The most manual discount this user may give at the till: Owner and Manager any amount, others a % of the bill.
+export const manualDiscountLimit = (subtotal: number, role: Role | undefined, maxPct: number) =>
+  role === 'Owner' || role === 'Manager' ? subtotal : Math.floor((subtotal * maxPct) / 100)
+
 // Prices are GST-inclusive. Discounts are spread across lines pro-rata, then tax is backed out per slab.
 export function computeBill(lines: BillLine[], opts: BillOpts = {}): BillTotals {
   const subtotal = round2(lines.reduce((s, l) => s + l.price * l.qty, 0))
@@ -54,13 +65,13 @@ export function computeBill(lines: BillLine[], opts: BillOpts = {}): BillTotals 
   const taxable = round2(slabs.reduce((s, x) => s + x.taxable, 0))
   const exact = round2(subtotal - reduction)
   const total = Math.round(exact)
-  const half = round2(taxTotal / 2)
+  const { cgst, sgst } = splitTax(taxTotal)
   return {
     subtotal, offerDiscount, manualDiscount, pointsRedeemed,
     discount: round2(offerDiscount + manualDiscount),
     taxable,
-    cgst: opts.interState ? 0 : half,
-    sgst: opts.interState ? 0 : round2(taxTotal - half),
+    cgst: opts.interState ? 0 : cgst,
+    sgst: opts.interState ? 0 : sgst,
     igst: opts.interState ? taxTotal : 0,
     taxTotal, roundOff: round2(total - exact), total, slabs,
   }
@@ -72,6 +83,9 @@ export const pointsEarned = (total: number, per100: number) => Math.floor(total 
 // A point value of 0 means redemption is off (dividing by it would take every point for ₹0).
 export const redeemablePoints = (wanted: number, rupeesLeft: number, pointValue: number) =>
   pointValue > 0 ? Math.max(0, Math.min(wanted, Math.floor(rupeesLeft / pointValue))) : 0
+
+// The activity-feed action for each kind of return; the server audits the same words.
+export const RETURN_ACTION: Record<ReturnEntry['mode'], string> = { refund: 'Refund', exchange: 'Exchange', 'credit-note': 'Credit note issued' }
 
 // A returned line refunds what was actually paid for it: its share of the bill after every discount.
 export const returnLineAmount = (price: number, qty: number, sale: { total: number; subtotal: number }) =>
@@ -88,6 +102,22 @@ export function returnAmounts(lines: { price: number; qty: number }[], sale: { t
     amounts[i] = Math.max(0, amounts[i]! - over)
   }
   return amounts
+}
+
+// What a refund can still pay out in cash, UPI or card: what the bill was paid that way, less earlier refunds.
+// The part paid by credit note can only go back as a credit note (or exchange), so a note never turns into cash.
+export function cashRefundable(sale: Pick<Sale, 'payments'>, returnsOfBill: Pick<ReturnEntry, 'mode' | 'amount'>[]) {
+  const paid = sale.payments.filter((p) => p.mode !== 'credit-note').reduce((t, p) => t + p.amount, 0)
+  const refunded = returnsOfBill.filter((r) => r.mode === 'refund').reduce((t, r) => t + r.amount, 0)
+  return Math.max(0, round2(paid - refunded))
+}
+
+// The loyalty points a return takes back: the bill's earned points in proportion to what it has refunded so far,
+// so a full refund (or exchange) takes back exactly what the bill earned and partial ones add up to it.
+export function pointsToReverse(sale: { total: number; pointsEarned: number }, refundedBefore: number, refundedNow: number) {
+  if (!sale.pointsEarned || !sale.total) return 0
+  const share = (refunded: number) => Math.floor((sale.pointsEarned * Math.min(refunded, sale.total)) / sale.total)
+  return share(refundedBefore + refundedNow) - share(refundedBefore)
 }
 
 // A supplier payment settles the oldest unpaid bills first (FIFO). Anything beyond the total due is not allocated.

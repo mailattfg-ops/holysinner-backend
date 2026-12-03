@@ -73,4 +73,8 @@ export function paySupplier(by: UserRow, { supplierId, amount }: z.infer<typeof 
   })
 }
 
+// What the shop still owes its suppliers: the dashboard tile, sent without the bills (step 13).
+export const supplierDues = async () =>
+  Number((await db.select({ due: sql<string>`coalesce(sum(${purchases.total} - ${purchases.paid}), 0)` }).from(purchases))[0]!.due)
+
 export const listPurchases = async () => (await db.select().from(purchases).orderBy(asc(purchases.date), asc(purchases.id))).map(toPurchase)

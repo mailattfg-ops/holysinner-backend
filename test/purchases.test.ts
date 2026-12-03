@@ -136,4 +136,23 @@ describe('money inputs', () => {
       expect((await json<{ error: { message: string } }>(res)).error.message).toMatch(/2 decimals/)
     }
   })
+
+  it('refuses a bill total too large for the column with a 400', async () => {
+    const items = Array.from({ length: 200 }, () => ({ variantId: demo.variants[3]!.id, qty: 10_000, cost: 1_000_000 }))
+    const res = await call('/purchases', { body: { billNo: 'HUGE/1', supplierId: 'sup1', items }, token: buyer })
+    expect([res.status, (await errorOf(res)).message]).toEqual([400, 'items: That bill total is too large'])
+  })
+})
+
+describe('purchase costs', () => {
+  it('Trips-only staff see the bills, but not their unit costs', async () => {
+    const body = { name: 'Trip Only', phone: '9847088882', pin: '4321', role: 'Purchase', modules: ['trips'] }
+    expect((await call('/users', { body, token: owner })).status).toBe(201)
+    const { token } = await login(body.phone, body.pin)
+    for (const list of [await json<Purchase[]>(await call('/purchases', { token })), (await json<{ purchases: Purchase[] }>(await call('/bootstrap', { token }))).purchases]) {
+      expect(list.length).toBeGreaterThan(0)
+      expect(list.every((p) => p.items.every((i) => !('cost' in i)))).toBe(true)
+    }
+    expect((await billsOf('sup1'))[0]!.items[0]!.cost).toBeGreaterThan(0) // the owner still sees them
+  })
 })

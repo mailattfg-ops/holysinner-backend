@@ -76,6 +76,12 @@ describe('auth', () => {
     expect((await call('/auth/refresh', { method: 'POST', cookie: latest })).status).toBe(401) // …so the live one died too
   })
 
+  it("drops the user's expired refresh tokens whenever a new one is issued", async () => {
+    await db.insert(refreshTokens).values({ tokenHash: 'expired-test-token', userId: 'u1', expiresAt: new Date(Date.now() - 1000) })
+    await login(OWNER)
+    expect(await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, 'expired-test-token'))).toEqual([])
+  })
+
   it('two refreshes with the same cookie at once give one session, not two', async () => {
     const { cookie } = await login(OWNER)
     const both = await Promise.all([1, 2].map(() => call('/auth/refresh', { method: 'POST', cookie })))
@@ -122,6 +128,16 @@ describe('users & access', () => {
     expect(rows.at(-1)).toMatchObject({ action: 'Access changed', userId: 'u1' })
 
     expect((await call('/users/u1', { method: 'PATCH', body: { modules: ['dashboard'] }, token })).status).toBe(400)
+  })
+
+  it('an edit changes only the fields it sends (an access tick or deactivation keeps the salary)', async () => {
+    const { token } = await login(OWNER)
+    const salaryOf = async (id: string) => (await json<{ id: string; salary: number }[]>(await call('/users', { token }))).find((u) => u.id === id)!.salary
+    expect(await salaryOf('u4')).toBe(17000)
+    expect((await call('/users/u4', { method: 'PATCH', body: { modules: ['dashboard', 'pos'] }, token })).status).toBe(200)
+    expect((await call('/users/u4', { method: 'PATCH', body: { active: false }, token })).status).toBe(200)
+    expect((await call('/users/u4', { method: 'PATCH', body: { active: true }, token })).status).toBe(200)
+    expect(await salaryOf('u4')).toBe(17000)
   })
 
   it('only the owner can change users, even with the users module', async () => {

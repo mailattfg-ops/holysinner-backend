@@ -3,9 +3,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { db } from '../src/db'
 import { auditLog, stockMovements } from '../src/db/schema'
 import { seed } from '../src/db/seed'
-import { computeBill, gstRateFor, returnAmounts, returnLineAmount } from '../src/shared/billing'
+import { cashRefundable, computeBill, gstRateFor, pointsEarned, pointsToReverse, returnAmounts, returnLineAmount, splitTax } from '../src/shared/billing'
 import { buildSeed } from '../src/shared/seed'
-import type { CreditNote, Product, ReturnEntry, Sale, Variant } from '../src/shared/types'
+import type { CreditNote, Customer, Product, ReturnEntry, Sale, Variant } from '../src/shared/types'
 import { call, json, login, OWNER } from './helpers'
 
 const CASHIER = '9847033333' // pos + returns
@@ -73,20 +73,34 @@ describe('returns', () => {
     expect(notes.find((c) => c.no === done.creditNote!.no)).toMatchObject({ balance: amount })
     const pay = Math.min(amount, sale.items[0]!.price)
     const reuse = await call('/sales/checkout', {
-      body: { lines: [{ variantId: a.id, qty: 1 }], payments: [{ mode: 'credit-note', amount: pay }, ...(sale.items[0]!.price > pay ? [{ mode: 'cash', amount: sale.items[0]!.price - pay }] : [])], creditNoteNo: done.creditNote!.no },
+      body: { lines: [{ variantId: a.id, qty: 1 }], customerId: sale.customerId, payments: [{ mode: 'credit-note', amount: pay }, ...(sale.items[0]!.price > pay ? [{ mode: 'cash', amount: sale.items[0]!.price - pay }] : [])], creditNoteNo: done.creditNote!.no },
       token: cashier,
     })
     expect((await json<{ creditNote: CreditNote }>(reuse)).creditNote.balance).toBe(amount - pay)
   })
 
-  it('takes exchanges back without money or a note, into the bill’s own channel', async () => {
+  it('an exchange issues a credit note for its value, into the bill’s own channel', async () => {
     const online = demo.sales.find((s) => s.channel === 'online' && s.status === 'paid')!
     const it0 = online.items[0]!
     const before = await variantOf(it0.variantId)
     const done = await json<Done>(await giveBack({ saleId: online.id, items: [{ variantId: it0.variantId, qty: 1 }], mode: 'exchange', reason: 'Size too large' }))
-    expect(done.return).toMatchObject({ mode: 'exchange', creditNoteNo: null })
-    expect(done.creditNote).toBeUndefined()
+    expect(done.return).toMatchObject({ mode: 'exchange', creditNoteNo: done.creditNote!.no })
+    expect(done.creditNote).toMatchObject({ customerId: online.customerId, amount: done.return.amount, balance: done.return.amount })
     expect(await variantOf(it0.variantId)).toMatchObject({ stockOnline: before.stockOnline + 1, stockOffline: before.stockOffline })
+  })
+
+  it('the exchange credit pays the replacement bill; a cheaper one leaves the rest on the note', async () => {
+    const { sale, a, b } = await freshBill()
+    const ex = await json<Done>(await giveBack({ saleId: sale.id, items: [{ variantId: a.id, qty: 2 }], mode: 'exchange', reason: 'Size issue' }))
+    const cn = ex.creditNote!
+    const replacement = (await json<Product[]>(await call('/products', { token: owner }))).find((p) => p.id === b.productId)!.price
+    expect(replacement).toBeLessThan(cn.amount)
+    const res = await call('/sales/checkout', {
+      body: { lines: [{ variantId: b.id, qty: 1 }], customerId: sale.customerId, payments: [{ mode: 'credit-note', amount: replacement }], creditNoteNo: cn.no },
+      token: cashier,
+    })
+    expect(res.status).toBe(201)
+    expect((await json<{ creditNote: CreditNote }>(res)).creditNote.balance).toBe(cn.amount - replacement)
   })
 
   it('refuses over-returns, items not on the bill and unknown bills, without burning a credit-note number', async () => {
@@ -153,6 +167,93 @@ describe('refunds never pass the bill total', () => {
       refunded += (await json<Done>(r)).return.amount
     }
     expect(refunded).toBe(total) // the old per-line rounding refunded ₹5 more than the customer paid
+  })
+})
+
+describe('a credit note never turns into cash', () => {
+  // A ₹ note from a return of a fresh walk-in bill, then a bill paid with it
+  async function billPaidByNote(cashToo = 0) {
+    const { sale, a } = await freshBill()
+    const note = (await json<Done>(await giveBack({ saleId: sale.id, items: [{ variantId: a.id, qty: 2 }], mode: 'credit-note', reason: 'x' }))).creditNote!
+    const price = (await json<Product[]>(await call('/products', { token: owner }))).find((p) => p.id === a.productId)!.price
+    const res = await call('/sales/checkout', {
+      body: { lines: [{ variantId: a.id, qty: 1 }], customerId: sale.customerId, payments: [{ mode: 'credit-note', amount: price - cashToo }, ...(cashToo ? [{ mode: 'cash', amount: cashToo }] : [])], creditNoteNo: note.no },
+      token: cashier,
+    })
+    return { bill: (await json<{ sale: Sale }>(res)).sale, a }
+  }
+
+  it('a bill paid by credit note can’t be refunded in cash, only as a credit note or exchange', async () => {
+    const { bill, a } = await billPaidByNote()
+    const cash = await giveBack({ saleId: bill.id, items: [{ variantId: a.id, qty: 1 }], mode: 'refund', reason: 'x' })
+    expect([cash.status, (await errorOf(cash)).code]).toEqual([400, 'refund_limit'])
+    expect((await giveBack({ saleId: bill.id, items: [{ variantId: a.id, qty: 1 }], mode: 'credit-note', reason: 'x' })).status).toBe(201)
+  })
+
+  it('a bill paid partly in cash refunds that part in cash and no more', async () => {
+    const { bill, a } = await billPaidByNote(100)
+    const tooMuch = await giveBack({ saleId: bill.id, items: [{ variantId: a.id, qty: 1 }], mode: 'refund', reason: 'x' })
+    expect((await errorOf(tooMuch)).message).toMatch(/Only ₹100 /)
+    expect(cashRefundable(bill, [])).toBe(100)
+    expect(cashRefundable(bill, [{ mode: 'refund', amount: 60 }, { mode: 'credit-note', amount: 500 }])).toBe(40)
+  })
+})
+
+describe('splitTax', () => {
+  it('CGST + SGST always add back up to the tax', () => {
+    expect(splitTax(119.05)).toEqual({ cgst: 59.53, sgst: 59.52 })
+    for (const tax of [0.01, 0.03, 47.6, 381.51, 1234.57]) { const s = splitTax(tax); expect(Math.round((s.cgst + s.sgst) * 100)).toBe(Math.round(tax * 100)) }
+  })
+})
+
+describe('loyalty points on returns', () => {
+  const pointsOf = async (id: string) => (await json<Customer[]>(await call('/customers', { token: owner }))).find((c) => c.id === id)!.loyaltyPoints
+
+  it('a full refund takes back exactly what the bill earned; partial returns add up to it', async () => {
+    const customerId = demo.customers[20]!.id
+    const start = await pointsOf(customerId)
+    const { sale, a, b } = await freshBill(customerId)
+    expect(sale.pointsEarned).toBe(pointsEarned(sale.total, demo.settings.pointsPer100))
+    expect(await pointsOf(customerId)).toBe(start + sale.pointsEarned)
+    const one = await json<Done & { customer: Customer }>(await giveBack({ saleId: sale.id, items: [{ variantId: a.id, qty: 1 }], mode: 'refund', reason: 'x' }))
+    expect(one.customer.loyaltyPoints).toBe(start + sale.pointsEarned - pointsToReverse(sale, 0, one.return.amount))
+    await giveBack({ saleId: sale.id, items: [{ variantId: a.id, qty: 1 }], mode: 'credit-note', reason: 'x' })
+    await giveBack({ saleId: sale.id, items: [{ variantId: b.id, qty: 1 }], mode: 'exchange', reason: 'x' })
+    expect(await pointsOf(customerId)).toBe(start) // every return mode takes points back; together, exactly what was earned
+  })
+
+  it('points already spent are not taken below 0', async () => {
+    const customerId = demo.customers[21]!.id
+    const { sale, a, b } = await freshBill(customerId)
+    // spend every point on another bill first
+    const all = await pointsOf(customerId)
+    const [v] = (await json<Variant[]>(await call('/variants', { token: owner }))).filter((x) => x.stockOffline > 2 && !used.has(x.id))
+    used.add(v!.id)
+    const price = (await json<Product[]>(await call('/products', { token: owner }))).find((p) => p.id === v!.productId)!.price
+    const redeem = Math.min(all, Math.floor(price))
+    const cash = Math.round(price - redeem * demo.settings.pointValue)
+    const spend = await call('/sales/checkout', { body: { lines: [{ variantId: v!.id, qty: 1 }], customerId, pointsToRedeem: redeem, payments: cash > 0 ? [{ mode: 'cash', amount: cash }] : [] }, token: cashier })
+    expect(spend.status).toBe(201)
+    const left = await pointsOf(customerId)
+    expect(left).toBeLessThan(sale.pointsEarned)
+    const res = await giveBack({ saleId: sale.id, items: [{ variantId: a.id, qty: 2 }, { variantId: b.id, qty: 1 }], mode: 'refund', reason: 'x' })
+    expect(res.status).toBe(201)
+    expect(await pointsOf(customerId)).toBe(0)
+  })
+
+  it('a walk-in bill earns and takes back nothing', async () => {
+    const walkIn = demo.sales.find((s) => !s.customerId && s.channel === 'store' && s.status === 'paid')!
+    expect(walkIn.pointsEarned).toBe(0)
+    const done = await json<Done & { customer?: Customer }>(await giveBack({ saleId: walkIn.id, items: [{ variantId: walkIn.items[0]!.variantId, qty: 1 }], mode: 'refund', reason: 'x' }))
+    expect(done.customer).toBeUndefined()
+  })
+
+  it('pointsToReverse: pro-rata, floors, and sums to the points earned', () => {
+    const s = { total: 1000, pointsEarned: 10 }
+    expect(pointsToReverse(s, 0, 1000)).toBe(10)
+    expect(pointsToReverse(s, 0, 333) + pointsToReverse(s, 333, 333) + pointsToReverse(s, 666, 334)).toBe(10)
+    expect(pointsToReverse(s, 0, 50)).toBe(0)
+    expect(pointsToReverse({ total: 1000, pointsEarned: 0 }, 0, 1000)).toBe(0)
   })
 })
 

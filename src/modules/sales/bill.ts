@@ -1,8 +1,8 @@
 import type { Payment } from '../../db/schema'
 import { AppError } from '../../lib/errors'
 import { toIst } from '../../lib/ist'
-import { computeBill, redeemablePoints, round2 } from '../../shared/billing'
-import type { Offer, SaleItem, Settings } from '../../shared/types'
+import { computeBill, manualDiscountLimit, redeemablePoints, round2 } from '../../shared/billing'
+import type { Offer, Role, SaleItem, Settings } from '../../shared/types'
 
 const two = (n: number) => String(n % 100).padStart(2, '0')
 
@@ -16,9 +16,13 @@ export function financialYear(d: Date) {
 interface BillInput { manualDiscount: number; pointsToRedeem: number; interState: boolean }
 
 // Same steps as the POS screen (useBill): price the cart, then redeem as many of the requested points as still fit.
-export function priceBill(items: SaleItem[], offer: Offer | undefined, input: BillInput, pointsBalance: number, s: Settings) {
+export function priceBill(items: SaleItem[], offer: Offer | undefined, input: BillInput, pointsBalance: number, s: Settings, role: Role) {
   if (input.pointsToRedeem > pointsBalance) throw new AppError('not_enough_points', `Only ${pointsBalance} points available`)
   const pre = computeBill(items, { offer, manualDiscount: input.manualDiscount })
+  const limit = manualDiscountLimit(pre.subtotal, role, s.maxDiscountPct)
+  if (input.manualDiscount > limit) {
+    throw new AppError('discount_limit', `Your discount limit on this bill is ₹${limit} (${s.maxDiscountPct}%). Ask the owner or a manager.`)
+  }
   const pointsUsed = redeemablePoints(input.pointsToRedeem, pre.subtotal - pre.offerDiscount - pre.manualDiscount, s.pointValue)
   const bill = computeBill(items, { offer, manualDiscount: input.manualDiscount, pointsRedeemed: pointsUsed * s.pointValue, interState: input.interState })
   return { bill, pointsUsed }

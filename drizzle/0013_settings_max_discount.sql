@@ -1,0 +1,1 @@
+ALTER TABLE "settings" ADD COLUMN "max_discount_pct" integer DEFAULT 10 NOT NULL;

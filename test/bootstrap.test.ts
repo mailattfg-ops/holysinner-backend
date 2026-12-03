@@ -23,6 +23,12 @@ beforeAll(async () => {
 const length = (b: Boot, key: string) => (b[key] as unknown[]).length
 
 describe('bootstrap', () => {
+  it('is streamed as plain JSON (Vercel caps unstreamed responses at 4.5 MB)', async () => {
+    const res = await call('/bootstrap', { token: (await login(CASHIER)).token })
+    expect(res.headers.get('content-type')).toMatch(/^application\/json/)
+    expect(await json<Boot>(res)).toMatchObject({ me: { id: 'u3' } })
+  })
+
   it('gives the owner every slice of the demo, matching the frontend seed', () => {
     const b = boot.owner
     for (const key of ['products', 'variants', 'customers', 'sales', 'returns', 'creditNotes', 'suppliers', 'purchases', 'trips', 'transfers', 'expenses', 'salaryPayments', 'offers', 'users'] as const) {

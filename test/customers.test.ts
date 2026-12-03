@@ -56,6 +56,8 @@ describe('add & edit customers', () => {
     for (const bad of [{ phone: '12345' }, { email: 'nope' }, { birthday: '21-08' }, { name: ' ' }]) {
       expect((await call('/customers', { body: { ...anjali, phone: '8012345678', ...bad }, token: owner })).status).toBe(400)
     }
+    const spaced = await call('/customers', { body: { name: 'Space Bar', phone: '8012345670', email: ' Ann@Mail.com ' }, token: owner }) // phone keyboards add spaces
+    expect(await json(spaced)).toMatchObject({ email: 'ann@mail.com' })
     const minimal = await call('/customers', { body: { name: 'Walk In', phone: '8012345679', email: '', birthday: '' }, token: owner })
     expect(await json(minimal)).toMatchObject({ city: 'Kochi', email: null, birthday: null })
   })

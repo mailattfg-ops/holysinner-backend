@@ -19,20 +19,21 @@ export const ALL_MODULES: ModuleKey[] = [
   'customers', 'finance', 'analytics', 'investors', 'users', 'settings',
 ]
 
-const APPAREL = ['S', 'M', 'L', 'XL', 'XXL']
-const WAIST = ['28', '30', '32', '34', '36']
-const SHOE = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10']
+export const APPAREL_SIZES = ['S', 'M', 'L', 'XL', 'XXL']
+export const WAIST_SIZES = ['28', '30', '32', '34', '36']
+export const SHOE_SIZES = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10']
 
-const CAT: Record<Category, { hsn: string; sizes: string[] }> = {
-  Shirts: { hsn: '6205', sizes: APPAREL },
-  'T-Shirts': { hsn: '6109', sizes: APPAREL },
-  Jeans: { hsn: '6203', sizes: WAIST },
-  Trousers: { hsn: '6203', sizes: WAIST },
-  Ethnic: { hsn: '6211', sizes: APPAREL },
-  Jackets: { hsn: '6201', sizes: APPAREL },
-  Sneakers: { hsn: '6404', sizes: SHOE },
-  'Formal Shoes': { hsn: '6403', sizes: SHOE },
-  Sandals: { hsn: '6402', sizes: SHOE },
+// Every category with its HSN code and size run (lib/catalog.ts builds the app's lists from this).
+export const CATEGORY_INFO: Record<Category, { hsn: string; sizes: string[] }> = {
+  Shirts: { hsn: '6205', sizes: APPAREL_SIZES },
+  'T-Shirts': { hsn: '6109', sizes: APPAREL_SIZES },
+  Jeans: { hsn: '6203', sizes: WAIST_SIZES },
+  Trousers: { hsn: '6203', sizes: WAIST_SIZES },
+  Ethnic: { hsn: '6211', sizes: APPAREL_SIZES },
+  Jackets: { hsn: '6201', sizes: APPAREL_SIZES },
+  Sneakers: { hsn: '6404', sizes: SHOE_SIZES },
+  'Formal Shoes': { hsn: '6403', sizes: SHOE_SIZES },
+  Sandals: { hsn: '6402', sizes: SHOE_SIZES },
   Accessories: { hsn: '4203', sizes: ['Free'] },
 }
 
@@ -124,6 +125,7 @@ export const SETTINGS: Settings = {
   pointsPer100: 1,
   pointValue: 1,
   deadStockDays: 90,
+  maxDiscountPct: 10,
 }
 
 const SALES_MODULES: ModuleKey[] = ['dashboard', 'pos', 'returns', 'customers', 'barcodes']
@@ -185,13 +187,13 @@ export function buildSeed(now = Date.now()): SeedData {
     const id = `p${String(i + 1).padStart(3, '0')}`
     const margin = brand === 'Holysinner' ? 0.42 : 0.62 // own label = better margin
     products.push({
-      id, name, brand, category, gender, hsn: CAT[category].hsn,
+      id, name, brand, category, gender, hsn: CATEGORY_INFO[category].hsn,
       price, mrp: Math.round((price * 1.15) / 50) * 50 - 1, cost: Math.round(price * margin),
       supplierId: supplierFor(category, brand),
       createdAt: iso(t0 - (age ?? int(150, 420)) * DAY), hue: int(0, 360),
     })
     popularity.set(id, pop)
-    for (const { sku, color, size } of variantSkus(category, i + 1, colors, CAT[category].sizes)) {
+    for (const { sku, color, size } of variantSkus(category, i + 1, colors, CATEGORY_INFO[category].sizes)) {
       bc++
       const deadish = pop < 0.06
       variants.push({
@@ -267,17 +269,18 @@ export function buildSeed(now = Date.now()): SeedData {
       const hour = channel === 'store' ? int(10, 20) : int(0, 23)
       const date = iso(Math.min(day + hour * 3600000 + int(0, 59) * 60000, now - (nStore + nOnline - k) * 600000))
       const modeR = r()
+      const earned = customer ? pointsEarned(bill.total, SETTINGS.pointsPer100) : 0
       sales.push({
         id: `s${sales.length + 1}`,
         invoiceNo: channel === 'store' ? `HS/26-27/${String(++invStore).padStart(5, '0')}` : `#SHP${++invOnline}`,
         date, channel, customerId: customer?.id, items,
         subtotal: bill.subtotal, discount: bill.discount, offerCode: bill.offerDiscount ? offer?.code : undefined,
-        pointsRedeemed: 0, taxTotal: bill.taxTotal, total: bill.total,
+        pointsRedeemed: 0, pointsEarned: earned, taxTotal: bill.taxTotal, total: bill.total,
         payments: [{ mode: channel === 'online' ? (modeR < 0.7 ? 'upi' : 'card') : modeR < 0.55 ? 'upi' : modeR < 0.85 ? 'cash' : 'card', amount: bill.total }],
         cashierId: channel === 'store' ? pick(cashiers) : 'u2',
         interState: shipState !== 'Kerala', status: 'paid',
       })
-      if (customer) customer.loyaltyPoints += pointsEarned(bill.total, SETTINGS.pointsPer100)
+      if (customer) customer.loyaltyPoints += earned
     }
   }
   sales.sort((a, b) => a.date.localeCompare(b.date))

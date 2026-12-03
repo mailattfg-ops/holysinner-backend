@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { stream } from 'hono/streaming'
 import { z } from 'zod'
 import { authenticate, type AppEnv } from '../../lib/auth'
 import { v } from '../../lib/validate'
@@ -7,7 +8,12 @@ import { bootstrap } from './service'
 
 export const bootstrapRoutes = new Hono<AppEnv>()
   .use(authenticate)
-  .get('/', async (c) => c.json(await bootstrap(c.var.user)))
+  // Streamed: Vercel refuses a plain response over 4.5 MB, but not a streamed one, and a busy year of bills can pass that.
+  .get('/', async (c) => {
+    const body = JSON.stringify(await bootstrap(c.var.user)) // built in full first, so a failure is still a normal error
+    c.header('Content-Type', 'application/json; charset=UTF-8')
+    return stream(c, (s) => s.write(body).then(() => undefined))
+  })
 
 export const activityRoutes = new Hono<AppEnv>()
   .use(authenticate)

@@ -1,10 +1,11 @@
-import { and, asc, eq, gte, inArray, lt, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
 import type { z } from 'zod'
 import { db, type Tx } from '../../db'
-import { creditNotes, customers, offers, products, saleItems, sales, variants } from '../../db/schema'
+import { creditNotes, customers, offers, products, returns, saleItems, sales, variants } from '../../db/schema'
 import { audit } from '../../lib/audit'
 import type { UserRow } from '../../lib/auth'
 import { reserve } from '../../lib/counters'
+import { istMonthStart } from '../../lib/ist'
 import { AppError, notFound } from '../../lib/errors'
 import { applyMoves, mergeQty } from '../../lib/stock'
 import { gstRateFor, pointsEarned } from '../../shared/billing'
@@ -52,10 +53,13 @@ async function lockCustomer(tx: Tx, id: string | undefined) {
   return c
 }
 
-async function spendCreditNote(tx: Tx, no: string | undefined, amount: number) {
+// A customer's credit note pays only that customer's bills, so a guessed CN number can't cover someone else's cash.
+// A note from a walk-in bill has no customer and works for whoever holds it.
+async function spendCreditNote(tx: Tx, no: string | undefined, amount: number, customerId: string | undefined) {
   if (!amount || !no) return undefined
   const [cn] = await tx.select().from(creditNotes).where(eq(creditNotes.no, no)).for('update')
   if (!cn) throw notFound(`Credit note ${no}`)
+  if (cn.customerId && cn.customerId !== customerId) throw new AppError('credit_note_customer', `Credit note ${no} belongs to another customer. Pick that customer on the bill.`)
   if (amount > cn.balance) throw new AppError('credit_note_balance', `Credit note ${no} has only ₹${cn.balance} left`)
   const [after] = await tx.update(creditNotes).set({ balance: sql`${creditNotes.balance} - ${amount}` }).where(eq(creditNotes.no, no)).returning()
   return after
@@ -76,18 +80,19 @@ export async function checkout(by: UserRow, input: CheckoutInput) {
     const offer = await offerFor(tx, input.offerCode, items.reduce((t, i) => t + i.price * i.qty, 0))
     const stock = await applyMoves(tx, by.id, items.map((i) => ({ variantId: i.variantId, channel: 'store' as const, qty: -i.qty, kind: 'sale' as const, refId: id })))
     const customer = await lockCustomer(tx, input.customerId)
-    const { bill, pointsUsed } = priceBill(items, offer, input, customer?.loyaltyPoints ?? 0, settings)
-    const creditNote = await spendCreditNote(tx, input.creditNoteNo, checkPayments(input.payments, bill.total, input.creditNoteNo))
+    const { bill, pointsUsed } = priceBill(items, offer, input, customer?.loyaltyPoints ?? 0, settings, by.role)
+    const creditNote = await spendCreditNote(tx, input.creditNoteNo, checkPayments(input.payments, bill.total, input.creditNoteNo), customer?.id)
+    const earned = customer ? pointsEarned(bill.total, settings.pointsPer100) : 0
 
     const [sale] = await tx.insert(sales).values({
       id, invoiceNo, date: now, channel: 'store', customerId: customer?.id,
       subtotal: bill.subtotal, discount: bill.discount, offerCode: bill.offerDiscount ? offer?.code : null,
-      pointsRedeemed: bill.pointsRedeemed, taxTotal: bill.taxTotal, total: bill.total,
+      pointsRedeemed: bill.pointsRedeemed, pointsEarned: earned, taxTotal: bill.taxTotal, total: bill.total,
       payments: input.payments, cashierId: by.id, interState: input.interState,
     }).returning()
     const itemRows = await tx.insert(saleItems).values(items.map((i) => ({ ...i, saleId: id }))).returning()
     const [updatedCustomer] = customer
-      ? await tx.update(customers).set({ loyaltyPoints: customer.loyaltyPoints - pointsUsed + pointsEarned(bill.total, settings.pointsPer100) })
+      ? await tx.update(customers).set({ loyaltyPoints: customer.loyaltyPoints - pointsUsed + earned })
         .where(eq(customers.id, customer.id)).returning()
       : []
     await audit(tx, { userId: by.id, action: 'Bill created', detail: `${invoiceNo} · ₹${bill.total.toLocaleString('en-IN')}`, entity: 'sale', entityId: id })
@@ -104,8 +109,16 @@ async function salesWhere(where?: SQL) {
   return rows.map((s) => toSale(s, bySale.get(s.id) ?? []))
 }
 
-// All sales, or those dated in [from, to) for reports.
-export const listSales = (range?: { from: Date; to: Date }) => salesWhere(range && and(gte(sales.date, range.from), lt(sales.date, range.to)))
+// Sales dated in [from, to), for reports.
+export const listSales = (range: { from: Date; to: Date }) => salesWhere(and(gte(sales.date, range.from), lt(sales.date, range.to)))
+
+// What the screens load: the last 12 IST months, plus older bills that recent returns point at. All history would
+// grow without end (about 2.5 MB per 6 months of demo bills) and every login would download it.
+export const SCREEN_MONTHS = 12
+export function recentSales(now = new Date()) {
+  const since = istMonthStart(-SCREEN_MONTHS, now)
+  return salesWhere(or(gte(sales.date, since), inArray(sales.id, db.select({ id: returns.saleId }).from(returns).where(gte(returns.date, since)))))
+}
 export const salesByIds = async (ids: string[]) => (ids.length ? salesWhere(inArray(sales.id, ids)) : [])
 
 export const listCreditNotes = () => db.select().from(creditNotes).orderBy(asc(creditNotes.date), asc(creditNotes.no))

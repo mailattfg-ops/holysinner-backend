@@ -64,7 +64,16 @@ describe('add product', () => {
     expect(new Set(all.map((v) => v.barcode)).size).toBe(all.length)
   })
 
+  it('treats "XL", "X L" and "xl" as one size (they would make the same SKU)', async () => {
+    const res = await call('/products', { body: { ...newProduct, name: 'Size Test Tee', sizes: ['XL', 'X L', 'xl', 'M'], colors: ['Black'] }, token: owner })
+    expect(res.status).toBe(201)
+    const { variants } = await json<{ variants: Variant[] }>(res)
+    expect(variants.map((v) => v.size)).toEqual(['XL', 'M'])
+  })
+
   it('rejects bad input, unknown suppliers and users without inventory', async () => {
+    expect((await call('/products', { body: { ...newProduct, price: 10_000_000 }, token: owner })).status).toBe(400) // over ₹10 lakh
+    expect((await call('/products', { body: { ...newProduct, stock: 1e9 }, token: owner })).status).toBe(400)
     expect((await call('/products', { body: { ...newProduct, price: 0 }, token: owner })).status).toBe(400)
     expect((await call('/products', { body: { ...newProduct, colors: [] }, token: owner })).status).toBe(400)
     expect((await call('/products', { body: { ...newProduct, category: 'Hats' }, token: owner })).status).toBe(400)

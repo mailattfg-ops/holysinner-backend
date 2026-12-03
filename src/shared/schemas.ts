@@ -1,4 +1,4 @@
-// API input schemas, shared by routes (and the frontend forms from step 14).
+// API input schemas, used by the routes to validate every request body and query.
 import { z } from 'zod'
 import { ALL_MODULES } from './seed'
 import type { ModuleKey } from './types'
@@ -10,8 +10,10 @@ export const pin = z.string().regex(/^\d{4,6}$/, 'PIN must be 4–6 digits')
 export const role = z.enum(['Owner', 'Manager', 'Cashier', 'Purchase', 'Investor'])
 export const moduleKey = z.enum(ALL_MODULES as [ModuleKey, ...ModuleKey[]])
 const isoDate = z.iso.datetime({ offset: true }).transform((d) => new Date(d))
-// Rupee amounts: whole paise only (numeric(12,2) would round a 3rd decimal and break CHECKs / sums).
-const money = () => z.number().multipleOf(0.01, 'Amounts can have at most 2 decimals (paise)')
+// Rupee amounts: whole paise only (numeric(12,2) would round a 3rd decimal and break CHECKs / sums), and at most
+// ₹100 crore, so no amount or sum of a few can overflow the column (a 500 instead of a clear 400).
+export const MAX_RUPEES = 1_000_000_000
+const money = () => z.number().multipleOf(0.01, 'Amounts can have at most 2 decimals (paise)').max(MAX_RUPEES, 'That amount is too large')
 
 export const loginInput = z.object({ phone, pin })
 
@@ -25,7 +27,8 @@ export const userCreate = z.object({
   hue: z.number().int().min(0).max(359).optional(),
 }) // no sharePct: shares change only through PUT /investors/shares, which keeps the total at 100%
 
-export const userPatch = userCreate.omit({ pin: true }).partial().extend({ active: z.boolean().optional() })
+// salary is redefined: .partial() keeps userCreate's .default(0), which would reset the salary on every edit.
+export const userPatch = userCreate.omit({ pin: true }).partial().extend({ salary: money().min(0).optional(), active: z.boolean().optional() })
   .refine((p) => Object.keys(p).length > 0, 'Nothing to update')
 
 // The whole split at once: everyone listed gets their %, everyone else stops holding a share.
@@ -51,9 +54,10 @@ export const settingsPatch = z.object({
   gstin: z.string().trim().toUpperCase().regex(GSTIN_RE, 'Enter a valid 15-character GSTIN'),
   phone: z.string().trim().min(1, 'Enter the phone number'),
   receiptFooter: z.string().trim(),
-  pointsPer100: z.number().int().min(0),
-  pointValue: money().min(0),
-  deadStockDays: z.number().int().min(1),
+  pointsPer100: z.number().int().min(0).max(1000),
+  pointValue: money().min(0).max(1000), // numeric(6,2)
+  deadStockDays: z.number().int().min(1).max(3650),
+  maxDiscountPct: z.number().int().min(0).max(100),
 }).partial().refine((p) => Object.keys(p).length > 0, 'Nothing to update')
 
 export const offerCode = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,20}$/, 'Code: 2–20 letters or digits')
@@ -78,6 +82,10 @@ export const supplierInput = z.object({
 
 export const category = z.enum(['Shirts', 'T-Shirts', 'Jeans', 'Trousers', 'Ethnic', 'Jackets', 'Sneakers', 'Formal Shoes', 'Sandals', 'Accessories'])
 const uniqueNames = (what: string) => z.array(z.string().trim().min(1)).min(1, `Add at least one ${what}`).transform((a) => [...new Set(a)])
+// Sizes go into the SKU without spaces, so "XL", "X L" and "xl" are one size (the first spelling is kept);
+// otherwise they'd make the same SKU twice and fail as a confusing "someone else saved this".
+const sizeKey = (s: string) => s.replace(/\s/g, '').toUpperCase()
+const uniqueSizes = uniqueNames('size').transform((a) => a.filter((s, i) => a.findIndex((x) => sizeKey(x) === sizeKey(s)) === i))
 
 export const productCreate = z.object({
   name: z.string().trim().min(1, 'Enter the product name'),
@@ -85,14 +93,16 @@ export const productCreate = z.object({
   category,
   gender: z.enum(['Men', 'Women', 'Unisex']),
   hsn: z.string().regex(/^\d{4,8}$/, 'HSN is 4–8 digits'),
-  cost: money().positive('Cost must be above 0'),
-  price: money().positive('Price must be above 0'),
-  mrp: money().positive().optional(), // defaults to price; never below price (same as the Add product dialog)
+  cost: money().positive('Cost must be above 0').max(1_000_000),
+  price: money().positive('Price must be above 0').max(1_000_000),
+  mrp: money().positive().max(1_000_000).optional(), // defaults to price; never below price (same as the Add product dialog)
   supplierId: z.string().min(1),
-  sizes: uniqueNames('size'),
+  sizes: uniqueSizes,
   colors: uniqueNames('colour'),
-  stock: z.number().int().min(0).default(0), // opening store stock per variant
+  stock: z.number().int().min(0).max(10_000).default(0), // opening store stock per variant
 }).transform((p) => ({ ...p, mrp: Math.max(p.mrp ?? p.price, p.price) }))
+
+export const barcodeParam = z.object({ code: z.string().regex(/^\d{8,14}$/, 'Barcode must be 8–14 digits') })
 
 const channel = z.enum(['store', 'online'])
 const sku = z.string().trim().min(1, 'Pick an item') // exact SKU: accessories end in mixed-case 'Free'
@@ -118,7 +128,7 @@ const orNull = <T extends z.ZodType>(s: T) => z.union([z.literal('').transform((
 export const customerInput = z.object({
   name: z.string().trim().min(1, 'Enter the customer name'),
   phone: z.string().transform(cleanPhone).pipe(phone),
-  email: orNull(z.email('Enter a valid email').trim().toLowerCase()),
+  email: orNull(z.string().trim().toLowerCase().pipe(z.email('Enter a valid email'))), // trimmed first: phone keyboards add a space
   city: z.string().trim().min(1).default('Kochi'),
   birthday: orNull(z.string().regex(BDAY_RE, 'Birthday should be MM-DD, e.g. 08-21')),
   notes: orNull(z.string().trim().max(500)),
@@ -152,7 +162,7 @@ export const purchaseInput = z.object({
   paid: money().min(0).default(0), // paid at entry; the rest is settled later, oldest bill first
   tripId: z.string().min(1).optional(),
   channel: channel.default('store'),
-})
+}).refine((p) => p.items.reduce((t, i) => t + i.qty * i.cost, 0) <= MAX_RUPEES, { message: 'That bill total is too large', path: ['items'] })
 
 export const supplierPaymentInput = z.object({ supplierId: z.string().min(1), amount: money().positive('Enter an amount').max(100_000_000) })
 

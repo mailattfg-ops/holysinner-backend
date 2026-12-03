@@ -1,9 +1,8 @@
 import { Hono } from 'hono'
-import { z } from 'zod'
 import { productsFor, READ } from '../../lib/access'
 import { authenticate, requireModule, type AppEnv } from '../../lib/auth'
 import { v } from '../../lib/validate'
-import { productCreate, supplierInput } from '../../shared/schemas'
+import { barcodeParam, productCreate, supplierInput } from '../../shared/schemas'
 import { addProduct, addSupplier, findByBarcode, listProducts, listSuppliers, listVariants } from './service'
 
 export const supplierRoutes = new Hono<AppEnv>()
@@ -21,7 +20,7 @@ export const productRoutes = new Hono<AppEnv>()
 export const variantRoutes = new Hono<AppEnv>()
   .use(authenticate)
   .get('/', async (c) => c.json(await listVariants()))
-  .get('/barcode/:code', v('param', z.object({ code: z.string().regex(/^\d{8,14}$/, 'Barcode must be 8–14 digits') })), async (c) => {
+  .get('/barcode/:code', v('param', barcodeParam), async (c) => {
     const { variant, product } = await findByBarcode(c.req.valid('param').code)
     return c.json({ variant, product: productsFor(c.var.user, [product])[0] })
   })

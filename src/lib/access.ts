@@ -5,7 +5,7 @@ type Readers = readonly ModuleKey[]
 
 export const READ = {
   customers: ['customers', 'pos', 'returns', 'online', 'analytics'], // screens that show names and phones
-  sales: ['dashboard', 'analytics', 'returns', 'customers', 'pos', 'investors'],
+  sales: ['dashboard', 'analytics', 'returns', 'customers', 'pos', 'investors', 'online'], // Online lists the online orders
   creditNotes: ['pos', 'returns'],
   returns: ['returns', 'pos', 'analytics', 'dashboard'],
   suppliers: ['purchases', 'inventory', 'finance'],
@@ -13,6 +13,8 @@ export const READ = {
   trips: ['trips', 'purchases', 'finance', 'dashboard', 'investors'],
   transfers: ['inventory', 'online'],
   gst: ['finance', 'analytics'], // output tax per HSN / supply type, no cost or profit
+  profiles: ['users'], // other users' phones and module access
+  payroll: ['finance'], // other users' salaries, for paying them
   money: ['finance', 'investors'], // P&L, expenses, salaries: the dashboard shows profit only to these too
   cost: ['finance', 'investors', 'analytics', 'inventory', 'purchases'], // unit costs and therefore margins
 } as const satisfies Record<string, Readers>
@@ -24,7 +26,8 @@ const seesCost = (viewer: { modules: readonly ModuleKey[] }) => canRead(viewer.m
 type Viewer = { modules: readonly ModuleKey[] }
 export const productsFor = <T extends { cost: number }>(viewer: Viewer, rows: T[]) =>
   (seesCost(viewer) ? rows : rows.map(({ cost: _cost, ...p }) => p))
-export const salesFor = <T extends { items: { cost: number }[] }>(viewer: Viewer, rows: T[]) =>
+// Sales and purchase bills: each line carries its unit cost (a Trips-only buyer sees bills, not costs).
+export const billsFor = <T extends { items: { cost: number }[] }>(viewer: Viewer, rows: T[]) =>
   (seesCost(viewer) ? rows : rows.map((s) => ({ ...s, items: s.items.map(({ cost: _cost, ...i }) => i) })))
 
 // Activity-feed entries belong to the module whose screen produced them; someone sees an entry only if
@@ -33,7 +36,7 @@ export const ACTION_MODULE: Record<string, ModuleKey> = {
   'Bill created': 'pos',
   Refund: 'returns', Exchange: 'returns', 'Credit note issued': 'returns',
   'Customer added': 'customers', 'Customer updated': 'customers',
-  'Product added': 'inventory', 'Stock adjusted': 'inventory', 'Stock transfer': 'inventory', 'Barcodes printed': 'barcodes',
+  'Product added': 'inventory', 'Stock adjusted': 'inventory', 'Stock transfer': 'inventory',
   'Purchase entry': 'purchases', 'Supplier payment': 'purchases', 'Supplier added': 'purchases',
   'Trip planned': 'trips', 'Trip started': 'trips', 'Trip expense': 'trips', 'Trip expense removed': 'trips', 'Trip settled': 'trips',
   'Expense added': 'finance', 'Salary paid': 'finance',

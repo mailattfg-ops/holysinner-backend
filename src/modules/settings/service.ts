@@ -4,6 +4,7 @@ import { db } from '../../db'
 import { offers, settings } from '../../db/schema'
 import { audit } from '../../lib/audit'
 import type { UserRow } from '../../lib/auth'
+import { forbidden } from '../../lib/errors'
 import { SETTINGS } from '../../shared/seed'
 import type { Settings } from '../../shared/types'
 import type { offerInput, settingsPatch } from '../../shared/schemas'
@@ -28,7 +29,15 @@ export async function updateSettings(by: UserRow, patch: z.infer<typeof settings
 
 export const listOffers = () => db.select().from(offers).orderBy(asc(offers.code))
 
+// Inventory staff get the route only for the dead-stock panel's clearance button. Without Settings access they may
+// switch that one offer on or off at up to 30% off, never change other offers (an inventory user could otherwise
+// make FESTIVE500 100% off).
+const CLEARANCE = { code: 'CLEAR30', maxPct: 30 }
+const isClearance = (code: string, input: z.infer<typeof offerInput>) =>
+  code === CLEARANCE.code && input.type === 'percent' && input.value <= CLEARANCE.maxPct
+
 export async function upsertOffer(by: UserRow, code: string, input: z.infer<typeof offerInput>) {
+  if (!by.modules.includes('settings') && !isClearance(code, input)) throw forbidden('Only staff with Settings access can change this offer')
   return db.transaction(async (tx) => {
     const [existing] = await tx.select({ code: offers.code }).from(offers).where(eq(offers.code, code))
     const [offer] = await tx.insert(offers).values({ code, ...input })

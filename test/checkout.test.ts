@@ -3,10 +3,12 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { db } from '../src/db'
 import { stockMovements } from '../src/db/schema'
 import { seed } from '../src/db/seed'
+import { istMonthStart } from '../src/lib/ist'
 import { financialYear } from '../src/modules/sales/bill'
+import { recentSales, SCREEN_MONTHS } from '../src/modules/sales/service'
 import { computeBill, gstRateFor, pointsEarned } from '../src/shared/billing'
 import { buildSeed } from '../src/shared/seed'
-import type { CreditNote, Customer, Product, Sale, Variant } from '../src/shared/types'
+import type { CreditNote, Customer, Product, ReturnEntry, Sale, Variant } from '../src/shared/types'
 import { call, json, login, OWNER } from './helpers'
 
 const CASHIER = '9847033333' // u3, pos
@@ -98,6 +100,35 @@ describe('checkout', () => {
     expect((await call('/credit-notes', { token: cashier })).status).toBe(200)
   })
 
+  it("caps a cashier's manual discount at the shop's limit; the owner has none", async () => {
+    const [v] = await pick(3)
+    const line = [{ variantId: v!.id, qty: 1 }]
+    const items = [{ price: v!.price, qty: 1, gstRate: gstRateFor(v!.price) }]
+    const limit = Math.floor((v!.price * demo.settings.maxDiscountPct) / 100)
+    const pay = (manualDiscount: number) => [{ mode: 'cash', amount: computeBill(items, { manualDiscount }).total }]
+
+    const over = await sell({ lines: line, manualDiscount: limit + 1, payments: pay(limit + 1) })
+    expect(await errorOf(over)).toMatchObject({ code: 'discount_limit' })
+    expect((await sell({ lines: line, manualDiscount: limit, payments: pay(limit) })).status).toBe(201)
+    expect((await sell({ lines: line, manualDiscount: v!.price, payments: [] }, owner)).status).toBe(201) // owner: free bill
+  })
+
+  it("a customer's credit note pays only that customer's bills", async () => {
+    const [v] = await pick(3)
+    const total = computeBill([{ price: v!.price, qty: 1, gstRate: gstRateFor(v!.price) }]).total
+    const line = [{ variantId: v!.id, qty: 1 }]
+    const [holder, other] = [demo.customers[7]!, demo.customers[8]!]
+    const bought = (await json<Result>(await sell({ lines: line, customerId: holder.id, payments: [{ mode: 'cash', amount: total }] }))).sale
+    const issued = await call('/returns', { body: { saleId: bought.id, items: line, mode: 'credit-note', reason: 'Size too small' }, token: cashier })
+    const cn = (await json<{ creditNote: CreditNote }>(issued)).creditNote
+    expect(cn.customerId).toBe(holder.id)
+
+    const spend = (customerId?: string) => sell({ lines: line, customerId, payments: [{ mode: 'credit-note', amount: total }], creditNoteNo: cn.no })
+    expect(await errorOf(await spend(other.id))).toMatchObject({ code: 'credit_note_customer' })
+    expect(await errorOf(await spend(undefined))).toMatchObject({ code: 'credit_note_customer' }) // walk-in
+    expect((await spend(holder.id)).status).toBe(201)
+  })
+
   it('rejects bad bills, and a rejected bill neither moves stock nor burns an invoice number', async () => {
     const [v] = await pick(2)
     const total = computeBill([{ price: v!.price, qty: 1, gstRate: gstRateFor(v!.price) }]).total
@@ -152,6 +183,33 @@ describe('parallel tills', () => {
 })
 
 describe('sales history', () => {
+  // Login and GET /sales send 12 months of bills, plus older bills that a return in that window points at.
+  it('screens get the last 12 months, plus old bills behind recent returns', async () => {
+    const oldest = demo.sales.find((s) => s.channel === 'store' && s.status === 'paid')!
+    const item = oldest.items[0]!
+    const ret = await call('/returns', { body: { saleId: oldest.id, items: [{ variantId: item.variantId, qty: 1 }], mode: 'refund', reason: 'Defect' }, token: cashier })
+    expect(ret.status).toBe(201)
+    // Eight months from now, the window starts ~4 months back: after the oldest demo bill, before today's return.
+    const later = new Date(Date.now() + 240 * 86_400_000)
+    const since = istMonthStart(-SCREEN_MONTHS, later)
+    const list = await recentSales(later)
+    expect(list.find((s) => s.id === oldest.id)).toBeDefined()
+    const returnedSince = new Set((await json<ReturnEntry[]>(await call('/returns', { token: owner })))
+      .filter((r) => new Date(r.date) >= since).map((r) => r.saleId))
+    const old = list.filter((s) => new Date(s.date) < since)
+    expect(old.length).toBeGreaterThan(0)
+    expect(old.every((s) => returnedSince.has(s.id))).toBe(true)
+    expect(demo.sales.some((s) => new Date(s.date) < since && !list.some((x) => x.id === s.id))).toBe(true) // older bills left out
+  })
+
+  it('online-only staff can read bills (the Online page lists the online orders)', async () => {
+    const body = { name: 'Online Desk', phone: '9847088881', pin: '4321', role: 'Cashier', modules: ['online'] }
+    expect((await call('/users', { body, token: owner })).status).toBe(201)
+    const { token } = await login(body.phone, body.pin)
+    expect((await call('/sales', { token })).status).toBe(200)
+    expect((await json<{ sales: Sale[] }>(await call('/bootstrap', { token }))).sales.length).toBeGreaterThan(0)
+  })
+
   it('serves the demo sales with their items', async () => {
     const list = await json<Sale[]>(await call('/sales', { token: owner }))
     expect(list.length).toBeGreaterThan(demo.sales.length)
