@@ -92,17 +92,22 @@ export const returnLineAmount = (price: number, qty: number, sale: { total: numb
   Math.round(price * qty * (sale.subtotal ? sale.total / sale.subtotal : 1))
 
 // What each line of a return refunds. Lines are rounded one by one, so on a discounted bill they can add up to
-// more than was paid (10 × ₹99 less ₹5 = ₹985, returned singly = 10 × ₹99). The bill's refunds never pass its
-// total: the excess comes off the biggest line.
-export function returnAmounts(lines: { price: number; qty: number }[], sale: { total: number; subtotal: number }, refundedBefore: number) {
+// more or less than was paid (10 × ₹99 less ₹5 = ₹985, returned singly = 10 × ₹99; 3 × ₹100 less ₹2 = ₹298,
+// returned singly = 3 × ₹99). The bill's refunds never pass its total, and the return that completes the bill
+// brings them to exactly its total: the difference goes on the biggest line.
+export function returnAmounts(lines: { price: number; qty: number }[], sale: { total: number; subtotal: number }, refundedBefore: number, completesBill = false) {
   const amounts = lines.map((l) => returnLineAmount(l.price, l.qty, sale))
   const over = amounts.reduce((t, a) => t + a, 0) - Math.max(0, sale.total - refundedBefore)
-  if (over > 0 && amounts.length) {
+  if (amounts.length && (over > 0 || (completesBill && over < 0))) {
     const i = amounts.indexOf(Math.max(...amounts))
-    amounts[i] = Math.max(0, amounts[i]! - over)
+    amounts[i] = Math.max(0, round2(amounts[i]! - over))
   }
   return amounts
 }
+
+// Whether a return leaves every line of the bill fully returned.
+export const returnsWholeBill = (items: { variantId: string; qty: number; returnedQty?: number | null }[], picked: { variantId: string; qty: number }[]) =>
+  items.every((i) => (i.returnedQty ?? 0) + picked.filter((p) => p.variantId === i.variantId).reduce((t, p) => t + p.qty, 0) >= i.qty)
 
 // What a refund can still pay out in cash, UPI or card: what the bill was paid that way, less earlier refunds.
 // The part paid by credit note can only go back as a credit note (or exchange), so a note never turns into cash.

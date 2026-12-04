@@ -63,8 +63,13 @@ export async function refresh(raw: string | undefined) {
     .returning({ userId: refreshTokens.userId })
   if (!taken) {
     const [t] = await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash))
-    const reused = t?.revoked && Date.now() - (t.revokedAt?.getTime() ?? 0) > REUSE_GRACE_MS
-    if (reused) await revokeAll(t.userId)
+    const age = t?.revoked ? Date.now() - (t.revokedAt?.getTime() ?? 0) : Infinity
+    if (age <= REUSE_GRACE_MS) {
+      // Another tab (or a reload) rotated it a moment ago; the browser already has, or is about to get, the new
+      // cookie. Still a 401, but with its own code, so the app retries instead of logging the user out.
+      throw new AppError('refresh_raced', 'Your session was just renewed in another tab. Trying again.', 401)
+    }
+    if (t?.revoked) await revokeAll(t.userId) // an old token reused: it leaked
     throw unauthorized()
   }
   const [u] = await db.select().from(users).where(eq(users.id, taken.userId))

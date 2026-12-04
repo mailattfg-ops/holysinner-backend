@@ -7,7 +7,7 @@ import type { UserRow } from '../../lib/auth'
 import { reserve } from '../../lib/counters'
 import { AppError, notFound } from '../../lib/errors'
 import { applyMoves, mergeQty } from '../../lib/stock'
-import { cashRefundable, pointsToReverse, RETURN_ACTION, returnAmounts } from '../../shared/billing'
+import { cashRefundable, pointsToReverse, RETURN_ACTION, returnAmounts, returnsWholeBill } from '../../shared/billing'
 import type { returnInput } from '../../shared/schemas'
 import { toSale } from '../sales/service'
 
@@ -17,7 +17,7 @@ type ReturnRow = typeof returns.$inferSelect
 const toReturn = (r: ReturnRow) => ({ ...r, date: r.date.toISOString() })
 
 // Each picked line must be on the bill and not returned already. It refunds its pro-rata share of what was paid,
-// and the bill's refunds together never pass its total (returnAmounts).
+// and the bill's refunds together never pass its total, and add up to exactly it once the bill is fully returned.
 function returnLines(items: ItemRow[], sale: { invoiceNo: string; total: number; subtotal: number }, picked: { variantId: string; qty: number }[], refundedBefore: number) {
   const lines = picked.map(({ variantId, qty }) => {
     const item = items.find((i) => i.variantId === variantId)
@@ -26,7 +26,7 @@ function returnLines(items: ItemRow[], sale: { invoiceNo: string; total: number;
     if (qty > left) throw new AppError('over_return', left ? `Only ${left} of ${variantId} can still be returned` : `${variantId} was already returned`)
     return { item, variantId, qty }
   })
-  const amounts = returnAmounts(lines.map((l) => ({ price: l.item.price, qty: l.qty })), sale, refundedBefore)
+  const amounts = returnAmounts(lines.map((l) => ({ price: l.item.price, qty: l.qty })), sale, refundedBefore, returnsWholeBill(items, picked))
   return lines.map((l, i) => ({ ...l, amount: amounts[i]! }))
 }
 

@@ -103,3 +103,32 @@ describe('activity feed', () => {
     expect((await call('/activity?limit=999', { token: owner })).status).toBe(400)
   })
 })
+
+describe('who sees sales, trip money and the share split', () => {
+  it('Finance-only and Inventory-only users get the bills (P&L and dead stock need them)', async () => {
+    const { token } = await login(OWNER)
+    for (const [phone, modules] of [['9847081111', ['finance']], ['9847081112', ['inventory']]] as const) {
+      expect((await call('/users', { token, body: { name: `Only ${modules[0]}`, phone, pin: '1234', role: 'Manager', modules } })).status).toBe(201)
+      const b = await json<Boot>(await call('/bootstrap', { token: (await login(phone)).token }))
+      expect(b.sales.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('trips come without their money to users outside Trips, Finance and Investors', () => {
+    type T = { city: string; advance: number; allowancePerDay: number; expenses: unknown[]; settled: unknown }
+    const cashierTrips = boot.cashier.trips as T[]
+    expect(cashierTrips.length).toBeGreaterThan(0)
+    expect(cashierTrips.every((t) => t.city && t.advance === 0 && t.allowancePerDay === 0 && t.expenses.length === 0 && t.settled === null)).toBe(true)
+    expect((boot.owner.trips as T[]).some((t) => t.advance > 0)).toBe(true)
+    expect((boot.investor.trips as T[]).some((t) => t.advance > 0)).toBe(true) // investors need them for the P&L
+  })
+
+  it('an investor’s feed leaves out the share split, which names every holder', async () => {
+    const owner = (await login(OWNER)).token
+    await call('/investors/shares', { token: owner, method: 'PUT', body: { shares: [{ userId: 'u1', sharePct: 50 }, { userId: 'u6', sharePct: 30 }, { userId: 'u7', sharePct: 20 }] } })
+    const ownerFeed = await json<AuditEntry[]>(await call('/activity', { token: owner }))
+    const investorFeed = await json<AuditEntry[]>(await call('/activity', { token: (await login(INVESTOR)).token }))
+    expect(ownerFeed.some((a) => a.action === 'Profit shares updated')).toBe(true)
+    expect(investorFeed.some((a) => a.action === 'Profit shares updated')).toBe(false)
+  })
+})

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { db } from '../src/db'
 import { auditLog, stockMovements } from '../src/db/schema'
 import { seed } from '../src/db/seed'
-import { cashRefundable, computeBill, gstRateFor, pointsEarned, pointsToReverse, returnAmounts, returnLineAmount, splitTax } from '../src/shared/billing'
+import { cashRefundable, computeBill, gstRateFor, pointsEarned, pointsToReverse, returnAmounts, returnLineAmount, returnsWholeBill, splitTax } from '../src/shared/billing'
 import { buildSeed } from '../src/shared/seed'
 import type { CreditNote, Customer, Product, ReturnEntry, Sale, Variant } from '../src/shared/types'
 import { call, json, login, OWNER } from './helpers'
@@ -168,6 +168,29 @@ describe('refunds never pass the bill total', () => {
     }
     expect(refunded).toBe(total) // the old per-line rounding refunded ₹5 more than the customer paid
   })
+
+  it('returnAmounts tops up the return that completes the bill when units round down', () => {
+    const sale = { total: 298, subtotal: 300 } // 3 × ₹100 less ₹2: each unit alone rounds down to ₹99
+    expect(returnAmounts([{ price: 100, qty: 1 }], sale, 0)).toEqual([99])
+    expect(returnAmounts([{ price: 100, qty: 1 }], sale, 198, true)).toEqual([100]) // the last unit brings it to ₹298
+    expect(returnAmounts([{ price: 100, qty: 1 }], sale, 198, false)).toEqual([99]) // not the last: unchanged
+    const items = [{ variantId: 'A', qty: 2, returnedQty: 1 }, { variantId: 'B', qty: 1 }]
+    expect(returnsWholeBill(items, [{ variantId: 'A', qty: 1 }, { variantId: 'B', qty: 1 }])).toBe(true)
+    expect(returnsWholeBill(items, [{ variantId: 'B', qty: 1 }])).toBe(false)
+  })
+
+  it('units that round down: one-at-a-time returns still refund the whole bill and take back every point', async () => {
+    const made = await json<{ variants: Variant[] }>(await call('/products', { body: { name: 'Round Down Socks', brand: 'Test', category: 'Accessories', gender: 'Unisex', hsn: '6115', cost: 40, price: 100, supplierId: 'sup1', sizes: ['Free'], colors: ['Grey'], stock: 5 }, token: owner }))
+    const v = made.variants[0]!
+    const customerId = (await json<Customer>(await call('/customers', { body: { name: 'Round Down', phone: '7012300022' }, token: cashier }))).id
+    const res = await call('/sales/checkout', { body: { lines: [{ variantId: v.id, qty: 3 }], customerId, manualDiscount: 2, payments: [{ mode: 'cash', amount: 298 }] }, token: cashier })
+    const { sale } = await json<{ sale: Sale }>(res)
+    expect(sale.pointsEarned).toBe(2)
+    let refunded = 0
+    for (let i = 0; i < 3; i++) refunded += (await json<Done>(await giveBack({ saleId: sale.id, items: [{ variantId: v.id, qty: 1 }], mode: 'refund', reason: 'x' }))).return.amount
+    expect(refunded).toBe(298) // was ₹297: the customer got ₹1 less than they paid
+    expect((await json<Customer[]>(await call('/customers', { token: owner }))).find((c) => c.id === customerId)!.loyaltyPoints).toBe(0) // was 1 left
+  })
 })
 
 describe('a credit note never turns into cash', () => {
@@ -223,19 +246,20 @@ describe('loyalty points on returns', () => {
   })
 
   it('points already spent are not taken below 0', async () => {
-    const customerId = demo.customers[21]!.id
+    // A new customer, so the demo seed's hourly balances can't change the numbers: every point comes from this bill.
+    const customerId = (await json<Customer>(await call('/customers', { body: { name: 'Spent Points', phone: '7012300021' }, token: cashier }))).id
     const { sale, a, b } = await freshBill(customerId)
-    // spend every point on another bill first
-    const all = await pointsOf(customerId)
-    const [v] = (await json<Variant[]>(await call('/variants', { token: owner }))).filter((x) => x.stockOffline > 2 && !used.has(x.id))
-    used.add(v!.id)
-    const price = (await json<Product[]>(await call('/products', { token: owner }))).find((p) => p.id === v!.productId)!.price
-    const redeem = Math.min(all, Math.floor(price))
-    const cash = Math.round(price - redeem * demo.settings.pointValue)
-    const spend = await call('/sales/checkout', { body: { lines: [{ variantId: v!.id, qty: 1 }], customerId, pointsToRedeem: redeem, payments: cash > 0 ? [{ mode: 'cash', amount: cash }] : [] }, token: cashier })
+    const earned = sale.pointsEarned
+    expect(await pointsOf(customerId)).toBe(earned)
+    // Spend all of them on the cheapest item that covers them; that bill's own earnings stay below what was spent.
+    const [vs, ps] = await Promise.all([json<Variant[]>(await call('/variants', { token: owner })), json<Product[]>(await call('/products', { token: owner }))])
+    const priceOf = (v: Variant) => ps.find((p) => p.id === v.productId)!.price
+    const v = vs.filter((x) => x.stockOffline > 0 && !used.has(x.id) && priceOf(x) >= earned * demo.settings.pointValue).sort((x, y) => priceOf(x) - priceOf(y))[0]!
+    used.add(v.id)
+    const cash = Math.round(priceOf(v) - earned * demo.settings.pointValue)
+    const spend = await call('/sales/checkout', { body: { lines: [{ variantId: v.id, qty: 1 }], customerId, pointsToRedeem: earned, payments: cash > 0 ? [{ mode: 'cash', amount: cash }] : [] }, token: cashier })
     expect(spend.status).toBe(201)
-    const left = await pointsOf(customerId)
-    expect(left).toBeLessThan(sale.pointsEarned)
+    expect(await pointsOf(customerId)).toBeLessThan(earned) // fewer points left than the refund will try to take back
     const res = await giveBack({ saleId: sale.id, items: [{ variantId: a.id, qty: 2 }, { variantId: b.id, qty: 1 }], mode: 'refund', reason: 'x' })
     expect(res.status).toBe(201)
     expect(await pointsOf(customerId)).toBe(0)

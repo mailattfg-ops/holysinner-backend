@@ -1,4 +1,4 @@
-import { billsFor, canRead, productsFor, READ } from '../../lib/access'
+import { billsFor, canRead, productsFor, READ, tripsFor } from '../../lib/access'
 import { publicUser, type UserRow } from '../../lib/auth'
 import type { ModuleKey } from '../../shared/types'
 import { listActivity } from '../activity/service'
@@ -42,7 +42,7 @@ const SLICES: Record<string, Slice> = {
   creditNotes: { readers: READ.creditNotes, load: () => listCreditNotes() },
   suppliers: { readers: READ.suppliers, load: () => listSuppliers() },
   purchases: { readers: READ.purchases, load: async (v) => billsFor(v, await listPurchases()) },
-  trips: { readers: READ.trips, load: () => listTrips() },
+  trips: { readers: READ.trips, load: async (v) => tripsFor(v, await listTrips()) },
   transfers: { readers: READ.transfers, load: () => listTransfers() },
   expenses: { readers: READ.money, load: () => listExpenses() },
   salaryPayments: { readers: READ.money, load: () => listSalaries() },

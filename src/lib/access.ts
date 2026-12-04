@@ -5,12 +5,14 @@ type Readers = readonly ModuleKey[]
 
 export const READ = {
   customers: ['customers', 'pos', 'returns', 'online', 'analytics'], // screens that show names and phones
-  sales: ['dashboard', 'analytics', 'returns', 'customers', 'pos', 'investors', 'online'], // Online lists the online orders
+  // Online lists the online orders; Finance runs the P&L on them; Inventory needs last-sold dates for dead stock.
+  sales: ['dashboard', 'analytics', 'returns', 'customers', 'pos', 'investors', 'online', 'finance', 'inventory'],
   creditNotes: ['pos', 'returns'],
   returns: ['returns', 'pos', 'analytics', 'dashboard'],
   suppliers: ['purchases', 'inventory', 'finance'],
   purchases: ['purchases', 'finance', 'trips'], // the dashboard gets only the dues total
-  trips: ['trips', 'purchases', 'finance', 'dashboard', 'investors'],
+  trips: ['trips', 'purchases', 'finance', 'dashboard', 'investors'], // money only for tripMoney (tripsFor)
+  tripMoney: ['trips', 'finance', 'investors'], // allowances, advances, expenses: the dashboard tile and trip picker need only place and status
   transfers: ['inventory', 'online'],
   gst: ['finance', 'analytics'], // output tax per HSN / supply type, no cost or profit
   profiles: ['users'], // other users' phones and module access
@@ -29,6 +31,11 @@ export const productsFor = <T extends { cost: number }>(viewer: Viewer, rows: T[
 // Sales and purchase bills: each line carries its unit cost (a Trips-only buyer sees bills, not costs).
 export const billsFor = <T extends { items: { cost: number }[] }>(viewer: Viewer, rows: T[]) =>
   (seesCost(viewer) ? rows : rows.map((s) => ({ ...s, items: s.items.map(({ cost: _cost, ...i }) => i) })))
+// Trips without their money, for users who only need where and when (cashiers' dashboard tile, the trip picker).
+// The fields are zeroed rather than dropped, so shared maths that walks trips (the dashboard's P&L) still runs.
+export const tripsFor = <T extends { expenses: unknown[] }>(viewer: Viewer, rows: T[]) =>
+  (canRead(viewer.modules, READ.tripMoney) ? rows
+    : rows.map((t) => ({ ...t, allowancePerDay: 0, advance: 0, tripPayment: 0, expenses: [], settled: null })))
 
 // Activity-feed entries belong to the module whose screen produced them; someone sees an entry only if
 // they have that module. Actions not listed (and anything new) are owner-only until mapped here.

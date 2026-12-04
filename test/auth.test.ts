@@ -65,7 +65,8 @@ describe('auth', () => {
     expect(fresh).not.toBe(cookie)
 
     // another tab sends the old cookie a moment later: refused, but the new session lives on
-    expect((await call('/auth/refresh', { method: 'POST', cookie })).status).toBe(401)
+    const raced = await call('/auth/refresh', { method: 'POST', cookie })
+    expect([raced.status, (await json<{ error: { code: string } }>(raced)).error.code]).toEqual([401, 'refresh_raced']) // the app retries on this
     const r2 = await call('/auth/refresh', { method: 'POST', cookie: fresh })
     expect(r2.status).toBe(200)
     const latest = cookieOf(r2)
