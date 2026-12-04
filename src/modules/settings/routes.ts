@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { authenticate, requireModule, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { offerCode, offerInput, settingsPatch } from '../../shared/schemas'
-import { getSettings, listOffers, updateSettings, upsertOffer } from './service'
+import { authenticate, requireModule, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { offerCode, offerInput, settingsPatch } from '../../shared/schemas.js'
+import { getSettings, listOffers, updateSettings, upsertOffer } from './service.js'
 
 // Reads are open to every logged-in user: POS needs loyalty rules, receipt details and offers.
 export const settingsRoutes = new Hono<AppEnv>()

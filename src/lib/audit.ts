@@ -1,5 +1,5 @@
-import type { Tx } from '../db'
-import { auditLog } from '../db/schema'
+import type { Tx } from '../db/index.js'
+import { auditLog } from '../db/schema.js'
 
 export interface AuditInput { userId?: string; action: string; detail: string; entity?: string; entityId?: string }
 

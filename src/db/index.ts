@@ -6,8 +6,8 @@ import { migrate as migratePg } from 'drizzle-orm/postgres-js/migrator'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import { fileURLToPath } from 'node:url'
 import postgres from 'postgres'
-import { env } from '../env'
-import * as schema from './schema'
+import { env } from '../env.js'
+import * as schema from './schema.js'
 
 export type DB = PgDatabase<PgQueryResultHKT, typeof schema>
 export type Tx = Parameters<Parameters<DB['transaction']>[0]>[0]

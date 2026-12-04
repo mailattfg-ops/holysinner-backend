@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
-import type { Category, Expense, ModuleKey, PayMode, Product, Role, TripTotals } from '../shared/types'
+import type { Category, Expense, ModuleKey, PayMode, Product, Role, TripTotals } from '../shared/types.js'
 
 // Every table enables RLS with no policies: only the backend (DB owner) can read/write; Supabase's anon key sees nothing.
 const at = () => timestamp({ withTimezone: true }).notNull().defaultNow()

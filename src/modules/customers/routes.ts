@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { READ } from '../../lib/access'
-import { authenticate, requireModule, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { customerInput, customerPatch, customerSearch } from '../../shared/schemas'
-import { addCustomer, listCustomers, updateCustomer } from './service'
+import { READ } from '../../lib/access.js'
+import { authenticate, requireModule, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { customerInput, customerPatch, customerSearch } from '../../shared/schemas.js'
+import { addCustomer, listCustomers, updateCustomer } from './service.js'
 
 // Reads: every module that shows customer names/phones. Cashiers add customers at the till (pos); edits need 'customers'.
 export const customerRoutes = new Hono<AppEnv>()

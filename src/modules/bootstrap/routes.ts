@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
 import { stream } from 'hono/streaming'
 import { z } from 'zod'
-import { authenticate, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { listActivity } from '../activity/service'
-import { bootstrap } from './service'
+import { authenticate, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { listActivity } from '../activity/service.js'
+import { bootstrap } from './service.js'
 
 export const bootstrapRoutes = new Hono<AppEnv>()
   .use(authenticate)

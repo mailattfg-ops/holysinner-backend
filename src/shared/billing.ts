@@ -1,4 +1,4 @@
-import type { Offer, ReturnEntry, Role, Sale } from './types'
+import type { Offer, ReturnEntry, Role, Sale } from './types.js'
 
 // GST on apparel & footwear (Sept 2025 slabs): ≤ ₹2500 per piece → 5%, above → 18%
 export const gstRateFor = (unitPrice: number) => (unitPrice <= 2500 ? 5 : 18)

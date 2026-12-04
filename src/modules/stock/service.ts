@@ -1,13 +1,13 @@
 import { and, desc, eq, lt } from 'drizzle-orm'
 import type { z } from 'zod'
-import { db } from '../../db'
-import { stockMovements } from '../../db/schema'
-import { audit } from '../../lib/audit'
-import type { UserRow } from '../../lib/auth'
-import { reserve } from '../../lib/counters'
-import { applyMoves } from '../../lib/stock'
-import type { stockAdjust, stockTransfer } from '../../shared/schemas'
-import type { Channel, Transfer } from '../../shared/types'
+import { db } from '../../db/index.js'
+import { stockMovements } from '../../db/schema.js'
+import { audit } from '../../lib/audit.js'
+import type { UserRow } from '../../lib/auth.js'
+import { reserve } from '../../lib/counters.js'
+import { applyMoves } from '../../lib/stock.js'
+import type { stockAdjust, stockTransfer } from '../../shared/schemas.js'
+import type { Channel, Transfer } from '../../shared/types.js'
 
 const route = (from: Channel) => (from === 'store' ? 'Store → Online' : 'Online → Store')
 

@@ -2,12 +2,12 @@
 // Grows one slice per build step.
 import { eq } from 'drizzle-orm'
 import { db, type Tx } from '.'
-import { bumpTo } from '../lib/counters'
-import { hashPin } from '../modules/auth/service'
-import { tripCost } from '../shared/money'
-import { buildSeed, type SeedData } from '../shared/seed'
-import type { Channel } from '../shared/types'
-import { auditLog, creditNotes, customers, expenses, offers, products, purchases, returns, salaryPayments, saleItems, sales, settings, stockMovements, supplierPayments, suppliers, trips, users, variants } from './schema'
+import { bumpTo } from '../lib/counters.js'
+import { hashPin } from '../modules/auth/service.js'
+import { tripCost } from '../shared/money.js'
+import { buildSeed, type SeedData } from '../shared/seed.js'
+import type { Channel } from '../shared/types.js'
+import { auditLog, creditNotes, customers, expenses, offers, products, purchases, returns, salaryPayments, saleItems, sales, settings, stockMovements, supplierPayments, suppliers, trips, users, variants } from './schema.js'
 
 export const DEMO_PIN = '1234' // ponytail: one shared demo PIN; real staff get their own PIN from the owner (PUT /users/:id/pin)
 

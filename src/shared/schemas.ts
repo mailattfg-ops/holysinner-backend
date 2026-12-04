@@ -1,7 +1,7 @@
 // API input schemas, used by the routes to validate every request body and query.
 import { z } from 'zod'
-import { ALL_MODULES } from './seed'
-import type { ModuleKey } from './types'
+import { ALL_MODULES } from './seed.js'
+import type { ModuleKey } from './types.js'
 
 export const PHONE_RE = /^[6-9]\d{9}$/ // Indian mobile, same as frontend AddCustomerDialog
 

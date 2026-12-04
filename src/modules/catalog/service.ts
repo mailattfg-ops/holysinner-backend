@@ -1,14 +1,14 @@
 import { asc, eq } from 'drizzle-orm'
 import type { z } from 'zod'
-import { db } from '../../db'
-import { products, suppliers, variants } from '../../db/schema'
-import { audit } from '../../lib/audit'
-import type { UserRow } from '../../lib/auth'
-import { reserve } from '../../lib/counters'
-import { applyMoves } from '../../lib/stock'
-import { AppError, notFound } from '../../lib/errors'
-import { ean13, variantSkus } from '../../shared/billing'
-import type { productCreate, supplierInput } from '../../shared/schemas'
+import { db } from '../../db/index.js'
+import { products, suppliers, variants } from '../../db/schema.js'
+import { audit } from '../../lib/audit.js'
+import type { UserRow } from '../../lib/auth.js'
+import { reserve } from '../../lib/counters.js'
+import { applyMoves } from '../../lib/stock.js'
+import { AppError, notFound } from '../../lib/errors.js'
+import { ean13, variantSkus } from '../../shared/billing.js'
+import type { productCreate, supplierInput } from '../../shared/schemas.js'
 
 export const BARCODE_PREFIX = '8904821' // 890 = India (GS1) + shop code; 5-digit running number follows
 const pad = (n: number, w: number) => String(n).padStart(w, '0')

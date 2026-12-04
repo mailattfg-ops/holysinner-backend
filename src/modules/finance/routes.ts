@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
-import { READ } from '../../lib/access'
-import { authenticate, requireModule, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { expenseInput, pnlQuery, salaryInput } from '../../shared/schemas'
-import { addExpense, gstForPeriod, listExpenses, listSalaries, paySalary, pnl } from './service'
+import { READ } from '../../lib/access.js'
+import { authenticate, requireModule, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { expenseInput, pnlQuery, salaryInput } from '../../shared/schemas.js'
+import { addExpense, gstForPeriod, listExpenses, listSalaries, paySalary, pnl } from './service.js'
 
 // Profit, expenses and salaries are owner-level info: the dashboard shows profit only to finance/investor users too.
 const readers = requireModule(...READ.money)

@@ -1,12 +1,12 @@
 import { asc, desc, eq, ilike, like } from 'drizzle-orm'
 import type { z } from 'zod'
-import { db } from '../../db'
-import { customers } from '../../db/schema'
-import { audit } from '../../lib/audit'
-import type { UserRow } from '../../lib/auth'
-import { reserve } from '../../lib/counters'
-import { conflict, notFound } from '../../lib/errors'
-import type { customerInput, customerPatch } from '../../shared/schemas'
+import { db } from '../../db/index.js'
+import { customers } from '../../db/schema.js'
+import { audit } from '../../lib/audit.js'
+import type { UserRow } from '../../lib/auth.js'
+import { reserve } from '../../lib/counters.js'
+import { conflict, notFound } from '../../lib/errors.js'
+import type { customerInput, customerPatch } from '../../shared/schemas.js'
 
 const SEARCH_LIMIT = 20
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&') // so a typed % or _ matches itself

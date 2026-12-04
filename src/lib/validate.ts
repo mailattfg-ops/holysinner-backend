@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import type { ValidationTargets } from 'hono'
 import type { z } from 'zod'
-import { AppError } from './errors'
+import { AppError } from './errors.js'
 
 // zValidator with our error shape: the first issue becomes a user-facing message, prefixed with the field
 // it's about. Whole-form rules ("Shares must add up to exactly 100%") have no field, so no prefix.

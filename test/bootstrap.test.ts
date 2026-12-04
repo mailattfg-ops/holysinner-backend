@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { seed } from '../src/db/seed'
-import { ACTION_MODULE } from '../src/lib/access'
-import { computeBill, gstRateFor } from '../src/shared/billing'
-import { buildSeed } from '../src/shared/seed'
-import type { AuditEntry, Product, Sale, Variant } from '../src/shared/types'
-import { call, json, login, OWNER } from './helpers'
+import { seed } from '../src/db/seed.js'
+import { ACTION_MODULE } from '../src/lib/access.js'
+import { computeBill, gstRateFor } from '../src/shared/billing.js'
+import { buildSeed } from '../src/shared/seed.js'
+import type { AuditEntry, Product, Sale, Variant } from '../src/shared/types.js'
+import { call, json, login, OWNER } from './helpers.js'
 
 const CASHIER = '9847033333' // u3: dashboard, pos, returns, customers, barcodes
 const PURCHASE = '9847055555' // u5: dashboard, inventory, barcodes, purchases, trips

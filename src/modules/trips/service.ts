@@ -1,14 +1,14 @@
 import { asc, eq } from 'drizzle-orm'
 import type { z } from 'zod'
-import { db } from '../../db'
-import { trips, users } from '../../db/schema'
-import { audit } from '../../lib/audit'
-import type { UserRow } from '../../lib/auth'
-import { reserve } from '../../lib/counters'
-import { AppError, conflict, notFound } from '../../lib/errors'
-import { rupees } from '../../lib/format'
-import { tripCost } from '../../shared/money'
-import type { tripCreate, tripExpense } from '../../shared/schemas'
+import { db } from '../../db/index.js'
+import { trips, users } from '../../db/schema.js'
+import { audit } from '../../lib/audit.js'
+import type { UserRow } from '../../lib/auth.js'
+import { reserve } from '../../lib/counters.js'
+import { AppError, conflict, notFound } from '../../lib/errors.js'
+import { rupees } from '../../lib/format.js'
+import { tripCost } from '../../shared/money.js'
+import type { tripCreate, tripExpense } from '../../shared/schemas.js'
 
 type TripRow = typeof trips.$inferSelect
 interface Change { patch: Partial<TripRow>; action: string; detail: string }

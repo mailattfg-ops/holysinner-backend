@@ -1,13 +1,13 @@
 import { asc, eq } from 'drizzle-orm'
 import type { z } from 'zod'
-import { db } from '../../db'
-import { offers, settings } from '../../db/schema'
-import { audit } from '../../lib/audit'
-import type { UserRow } from '../../lib/auth'
-import { forbidden } from '../../lib/errors'
-import { SETTINGS } from '../../shared/seed'
-import type { Settings } from '../../shared/types'
-import type { offerInput, settingsPatch } from '../../shared/schemas'
+import { db } from '../../db/index.js'
+import { offers, settings } from '../../db/schema.js'
+import { audit } from '../../lib/audit.js'
+import type { UserRow } from '../../lib/auth.js'
+import { forbidden } from '../../lib/errors.js'
+import { SETTINGS } from '../../shared/seed.js'
+import type { Settings } from '../../shared/types.js'
+import type { offerInput, settingsPatch } from '../../shared/schemas.js'
 
 // The shop's real details double as defaults, so a fresh database (no demo seed) still bills correctly.
 export async function getSettings(): Promise<Settings> {

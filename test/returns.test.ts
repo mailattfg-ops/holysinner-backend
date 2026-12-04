@@ -1,12 +1,12 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { db } from '../src/db'
-import { auditLog, stockMovements } from '../src/db/schema'
-import { seed } from '../src/db/seed'
-import { cashRefundable, computeBill, gstRateFor, pointsEarned, pointsToReverse, returnAmounts, returnLineAmount, returnsWholeBill, splitTax } from '../src/shared/billing'
-import { buildSeed } from '../src/shared/seed'
-import type { CreditNote, Customer, Product, ReturnEntry, Sale, Variant } from '../src/shared/types'
-import { call, json, login, OWNER } from './helpers'
+import { db } from '../src/db/index.js'
+import { auditLog, stockMovements } from '../src/db/schema.js'
+import { seed } from '../src/db/seed.js'
+import { cashRefundable, computeBill, gstRateFor, pointsEarned, pointsToReverse, returnAmounts, returnLineAmount, returnsWholeBill, splitTax } from '../src/shared/billing.js'
+import { buildSeed } from '../src/shared/seed.js'
+import type { CreditNote, Customer, Product, ReturnEntry, Sale, Variant } from '../src/shared/types.js'
+import { call, json, login, OWNER } from './helpers.js'
 
 const CASHIER = '9847033333' // pos + returns
 const PURCHASE = '9847055555' // neither

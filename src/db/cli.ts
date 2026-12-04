@@ -1,7 +1,7 @@
 // npm run db:migrate | db:seed
 import { dbKind, migrate } from '.'
-import { env } from '../env'
-import { DEMO_PIN, seed } from './seed'
+import { env } from '../env.js'
+import { DEMO_PIN, seed } from './seed.js'
 
 const cmd = process.argv[2]
 if (cmd === 'migrate') {

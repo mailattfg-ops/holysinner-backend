@@ -1,5 +1,5 @@
 // Who may read what: one list used by the GET routes and by /bootstrap, so the two can't drift apart.
-import type { ModuleKey } from '../shared/types'
+import type { ModuleKey } from '../shared/types.js'
 
 type Readers = readonly ModuleKey[]
 

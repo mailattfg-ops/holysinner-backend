@@ -1,11 +1,11 @@
 import { eq, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { db } from '../src/db'
-import { auditLog, stockMovements } from '../src/db/schema'
-import { seed } from '../src/db/seed'
-import { buildSeed } from '../src/shared/seed'
-import type { Transfer, Variant } from '../src/shared/types'
-import { call, json, login, OWNER } from './helpers'
+import { db } from '../src/db/index.js'
+import { auditLog, stockMovements } from '../src/db/schema.js'
+import { seed } from '../src/db/seed.js'
+import { buildSeed } from '../src/shared/seed.js'
+import type { Transfer, Variant } from '../src/shared/types.js'
+import { call, json, login, OWNER } from './helpers.js'
 
 const CASHIER = '9847033333' // no inventory / online
 const demo = buildSeed()

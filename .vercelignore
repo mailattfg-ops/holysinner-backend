@@ -1,0 +1,6 @@
+.env
+.env.*
+.pglite
+coverage
+test
+*.log

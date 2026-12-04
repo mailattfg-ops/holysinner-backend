@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { seed } from '../src/db/seed'
-import { istMonth, istMonthStart } from '../src/lib/ist'
-import { splitProfit } from '../src/shared/billing'
-import { profitAndLoss } from '../src/shared/money'
-import { buildSeed } from '../src/shared/seed'
-import { call, json, login, MANAGER, OWNER } from './helpers'
+import { seed } from '../src/db/seed.js'
+import { istMonth, istMonthStart } from '../src/lib/ist.js'
+import { splitProfit } from '../src/shared/billing.js'
+import { profitAndLoss } from '../src/shared/money.js'
+import { buildSeed } from '../src/shared/seed.js'
+import { call, json, login, MANAGER, OWNER } from './helpers.js'
 
 const INVESTOR = '9847066666' // u6, 30%
 const CASHIER = '9847033333'

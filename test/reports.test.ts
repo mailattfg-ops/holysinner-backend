@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { seed } from '../src/db/seed'
-import { computeBill, gstRateFor, gstReport, gstTables, type GstReport } from '../src/shared/billing'
-import { buildSeed } from '../src/shared/seed'
-import type { Customer, Product, ReturnEntry, Sale, SaleItem, Settings, Variant } from '../src/shared/types'
-import { call, json, login, MANAGER, OWNER } from './helpers'
+import { seed } from '../src/db/seed.js'
+import { computeBill, gstRateFor, gstReport, gstTables, type GstReport } from '../src/shared/billing.js'
+import { buildSeed } from '../src/shared/seed.js'
+import type { Customer, Product, ReturnEntry, Sale, SaleItem, Settings, Variant } from '../src/shared/types.js'
+import { call, json, login, MANAGER, OWNER } from './helpers.js'
 
 const CASHIER = '9847033333' // u3: pos, no finance/analytics
 const PURCHASE = '9847055555' // u5: purchases/inventory, no finance or analytics

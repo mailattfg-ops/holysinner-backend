@@ -1,7 +1,7 @@
 import pino from 'pino'
-import { db } from '../db'
-import { appLogs } from '../db/schema'
-import { env } from '../env'
+import { db } from '../db/index.js'
+import { appLogs } from '../db/schema.js'
+import { env } from '../env.js'
 
 export const log = pino({ level: env.NODE_ENV === 'test' ? 'silent' : 'info' })
 

@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
-import { READ } from '../../lib/access'
-import { authenticate, requireModule, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { stockAdjust, stockTransfer } from '../../shared/schemas'
-import { adjustStock, listTransfers, transferStock } from './service'
+import { READ } from '../../lib/access.js'
+import { authenticate, requireModule, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { stockAdjust, stockTransfer } from '../../shared/schemas.js'
+import { adjustStock, listTransfers, transferStock } from './service.js'
 
 // Transfers are also made from the Online page ("push to online"), so the online module may move stock too.
 export const stockRoutes = new Hono<AppEnv>()

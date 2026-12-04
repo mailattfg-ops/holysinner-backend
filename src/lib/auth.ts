@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { createMiddleware } from 'hono/factory'
 import { sign, verify } from 'hono/jwt'
-import { db } from '../db'
-import { users } from '../db/schema'
-import { env } from '../env'
-import type { ModuleKey } from '../shared/types'
-import { forbidden, unauthorized } from './errors'
+import { db } from '../db/index.js'
+import { users } from '../db/schema.js'
+import { env } from '../env.js'
+import type { ModuleKey } from '../shared/types.js'
+import { forbidden, unauthorized } from './errors.js'
 
 export type UserRow = typeof users.$inferSelect
 export type AppEnv = { Variables: { user: UserRow } }

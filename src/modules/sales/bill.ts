@@ -1,8 +1,8 @@
-import type { Payment } from '../../db/schema'
-import { AppError } from '../../lib/errors'
-import { toIst } from '../../lib/ist'
-import { computeBill, manualDiscountLimit, redeemablePoints, round2 } from '../../shared/billing'
-import type { Offer, Role, SaleItem, Settings } from '../../shared/types'
+import type { Payment } from '../../db/schema.js'
+import { AppError } from '../../lib/errors.js'
+import { toIst } from '../../lib/ist.js'
+import { computeBill, manualDiscountLimit, redeemablePoints, round2 } from '../../shared/billing.js'
+import type { Offer, Role, SaleItem, Settings } from '../../shared/types.js'
 
 const two = (n: number) => String(n % 100).padStart(2, '0')
 

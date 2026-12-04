@@ -1,10 +1,10 @@
 // Tills racing each other on a REAL Postgres (npm run test:pg). The same races in the PGlite suite run one
 // transaction after another, so they'd pass even with every FOR UPDATE removed; here the transactions overlap.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { dbKind } from '../src/db'
-import { seed } from '../src/db/seed'
-import type { Product, Purchase, Sale, Variant } from '../src/shared/types'
-import { call, json, login, OWNER } from './helpers'
+import { dbKind } from '../src/db/index.js'
+import { seed } from '../src/db/seed.js'
+import type { Product, Purchase, Sale, Variant } from '../src/shared/types.js'
+import { call, json, login, OWNER } from './helpers.js'
 
 let owner: string
 beforeAll(async () => {

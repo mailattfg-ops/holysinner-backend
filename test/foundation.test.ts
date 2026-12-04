@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { app, onError } from '../src/app'
-import { db } from '../src/db'
+import { app, onError } from '../src/app.js'
+import { db } from '../src/db/index.js'
 import { eq } from 'drizzle-orm'
-import { appLogs, counters, customers } from '../src/db/schema'
-import { AppError } from '../src/lib/errors'
-import { v } from '../src/lib/validate'
+import { appLogs, counters, customers } from '../src/db/schema.js'
+import { AppError } from '../src/lib/errors.js'
+import { v } from '../src/lib/validate.js'
 
 describe('foundation', () => {
   it('health runs a DB query', async () => {

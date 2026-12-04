@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { seed } from '../src/db/seed'
-import { buildSeed } from '../src/shared/seed'
-import type { Customer } from '../src/shared/types'
-import { call, json, login, OWNER } from './helpers'
+import { seed } from '../src/db/seed.js'
+import { buildSeed } from '../src/shared/seed.js'
+import type { Customer } from '../src/shared/types.js'
+import { call, json, login, OWNER } from './helpers.js'
 
 const CASHIER = '9847033333' // pos + customers
 const PURCHASE = '9847055555' // no customer access

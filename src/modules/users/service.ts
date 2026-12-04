@@ -1,12 +1,12 @@
 import { asc, eq } from 'drizzle-orm'
 import type { z } from 'zod'
-import { db } from '../../db'
-import { users } from '../../db/schema'
-import { audit } from '../../lib/audit'
-import { publicUser, type UserRow } from '../../lib/auth'
-import { AppError, conflict, notFound } from '../../lib/errors'
-import type { userCreate, userPatch } from '../../shared/schemas'
-import { hashPin, revokeAll } from '../auth/service'
+import { db } from '../../db/index.js'
+import { users } from '../../db/schema.js'
+import { audit } from '../../lib/audit.js'
+import { publicUser, type UserRow } from '../../lib/auth.js'
+import { AppError, conflict, notFound } from '../../lib/errors.js'
+import type { userCreate, userPatch } from '../../shared/schemas.js'
+import { hashPin, revokeAll } from '../auth/service.js'
 
 const newId = () => `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
 

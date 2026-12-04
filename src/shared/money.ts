@@ -1,5 +1,5 @@
 // Revenue, trip cost and P&L maths. Byte-identical in frontend/src/lib/ and backend/src/shared/ (progress.md "shared code").
-import type { Expense, SalaryPayment, Sale, Trip } from './types'
+import type { Expense, SalaryPayment, Sale, Trip } from './types.js'
 
 export function saleNet(s: Sale) {
   const returnedRatio = s.items.reduce((t, i) => t + (i.returnedQty ?? 0) * i.price, 0) / (s.subtotal || 1)

@@ -1,8 +1,8 @@
 import { asc, eq, inArray } from 'drizzle-orm'
-import type { Tx } from '../db'
-import { stockMovements, variants, type MovementKind } from '../db/schema'
-import type { Channel } from '../shared/types'
-import { conflict, notFound } from './errors'
+import type { Tx } from '../db/index.js'
+import { stockMovements, variants, type MovementKind } from '../db/schema.js'
+import type { Channel } from '../shared/types.js'
+import { conflict, notFound } from './errors.js'
 
 export interface Move { variantId: string; channel: Channel; qty: number; kind: MovementKind; refId?: string; reason?: string }
 

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
-import type { Tx } from '../db'
-import { counters } from '../db/schema'
+import type { Tx } from '../db/index.js'
+import { counters } from '../db/schema.js'
 
 // Atomically reserves `n` numbers and returns the first one. The upsert row-locks the counter until the
 // transaction ends, so parallel tills get distinct, gapless numbers (and a rollback gives them back).

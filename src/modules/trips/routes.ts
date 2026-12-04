@@ -1,10 +1,10 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { READ, tripsFor } from '../../lib/access'
-import { authenticate, requireModule, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { tripCreate, tripExpense } from '../../shared/schemas'
-import { addTripExpense, listTrips, planTrip, removeTripExpense, settleTrip, startTrip } from './service'
+import { READ, tripsFor } from '../../lib/access.js'
+import { authenticate, requireModule, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { tripCreate, tripExpense } from '../../shared/schemas.js'
+import { addTripExpense, listTrips, planTrip, removeTripExpense, settleTrip, startTrip } from './service.js'
 
 const idParam = v('param', z.object({ id: z.string().min(1) }))
 const trip = requireModule('trips')

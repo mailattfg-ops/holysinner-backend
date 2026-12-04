@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { db } from '../src/db'
-import { auditLog, settings } from '../src/db/schema'
-import { seed } from '../src/db/seed'
-import { SETTINGS } from '../src/shared/seed'
-import { call, json, login, OWNER } from './helpers'
+import { db } from '../src/db/index.js'
+import { auditLog, settings } from '../src/db/schema.js'
+import { seed } from '../src/db/seed.js'
+import { SETTINGS } from '../src/shared/seed.js'
+import { call, json, login, OWNER } from './helpers.js'
 
 const CASHIER = '9847033333' // u3: dashboard, pos, returns, customers, barcodes
 const PURCHASE = '9847055555' // u5: has inventory, not settings

@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
-import { authenticate, requireModule, requireOwner, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { pinReset, userCreate, userPatch } from '../../shared/schemas'
-import { createUser, listUsers, resetPin, updateUser } from './service'
+import { authenticate, requireModule, requireOwner, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { pinReset, userCreate, userPatch } from '../../shared/schemas.js'
+import { createUser, listUsers, resetPin, updateUser } from './service.js'
 
 export const userRoutes = new Hono<AppEnv>()
   .use(authenticate, requireModule('users'))

@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
-import { productsFor, READ } from '../../lib/access'
-import { authenticate, requireModule, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { barcodeParam, productCreate, supplierInput } from '../../shared/schemas'
-import { addProduct, addSupplier, findByBarcode, listProducts, listSuppliers, listVariants } from './service'
+import { productsFor, READ } from '../../lib/access.js'
+import { authenticate, requireModule, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { barcodeParam, productCreate, supplierInput } from '../../shared/schemas.js'
+import { addProduct, addSupplier, findByBarcode, listProducts, listSuppliers, listVariants } from './service.js'
 
 export const supplierRoutes = new Hono<AppEnv>()
   .use(authenticate)

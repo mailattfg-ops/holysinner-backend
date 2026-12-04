@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
-import { authenticate, requireModule, requireOwner, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { investorSummaryQuery, sharesInput } from '../../shared/schemas'
-import { investorSummary, setShares } from './service'
+import { authenticate, requireModule, requireOwner, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { investorSummaryQuery, sharesInput } from '../../shared/schemas.js'
+import { investorSummary, setShares } from './service.js'
 
 export const investorRoutes = new Hono<AppEnv>()
   .use(authenticate)

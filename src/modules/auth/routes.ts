@@ -1,10 +1,10 @@
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { env } from '../../env'
-import { ACCESS_TTL_SEC, authenticate, publicUser, type AppEnv, type UserRow } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { loginInput } from '../../shared/schemas'
-import { login, logout, refresh, REFRESH_DAYS } from './service'
+import { env } from '../../env.js'
+import { ACCESS_TTL_SEC, authenticate, publicUser, type AppEnv, type UserRow } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { loginInput } from '../../shared/schemas.js'
+import { login, logout, refresh, REFRESH_DAYS } from './service.js'
 
 const COOKIE = 'hs_refresh'
 // The frontend reaches the API on its own origin (Vercel rewrite in production, the Vite proxy in dev), so the

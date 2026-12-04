@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { seed } from '../src/db/seed'
-import { profitAndLoss, tripCost } from '../src/shared/money'
-import { buildSeed } from '../src/shared/seed'
-import type { Expense, SalaryPayment, Trip } from '../src/shared/types'
-import { call, json, login, OWNER } from './helpers'
+import { seed } from '../src/db/seed.js'
+import { profitAndLoss, tripCost } from '../src/shared/money.js'
+import { buildSeed } from '../src/shared/seed.js'
+import type { Expense, SalaryPayment, Trip } from '../src/shared/types.js'
+import { call, json, login, OWNER } from './helpers.js'
 
 const CASHIER = '9847033333' // u3, salary 18000, no finance
 const INVESTOR = '9847066666' // u6: dashboard + investors, salary 0

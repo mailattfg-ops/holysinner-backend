@@ -3,23 +3,23 @@ import { Hono, type ErrorHandler } from 'hono'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
-import { db, dbKind } from './db'
-import { env } from './env'
-import { AppError } from './lib/errors'
-import { logIssue } from './lib/log'
-import { authRoutes } from './modules/auth/routes'
-import { activityRoutes, bootstrapRoutes } from './modules/bootstrap/routes'
-import { customerRoutes } from './modules/customers/routes'
-import { expenseRoutes, reportRoutes, salaryRoutes } from './modules/finance/routes'
-import { investorRoutes } from './modules/investors/routes'
-import { purchaseRoutes } from './modules/purchases/routes'
-import { returnRoutes } from './modules/returns/routes'
-import { creditNoteRoutes, saleRoutes } from './modules/sales/routes'
-import { productRoutes, supplierRoutes, variantRoutes } from './modules/catalog/routes'
-import { offerRoutes, settingsRoutes } from './modules/settings/routes'
-import { stockRoutes } from './modules/stock/routes'
-import { tripRoutes } from './modules/trips/routes'
-import { userRoutes } from './modules/users/routes'
+import { db, dbKind } from './db/index.js'
+import { env } from './env.js'
+import { AppError } from './lib/errors.js'
+import { logIssue } from './lib/log.js'
+import { authRoutes } from './modules/auth/routes.js'
+import { activityRoutes, bootstrapRoutes } from './modules/bootstrap/routes.js'
+import { customerRoutes } from './modules/customers/routes.js'
+import { expenseRoutes, reportRoutes, salaryRoutes } from './modules/finance/routes.js'
+import { investorRoutes } from './modules/investors/routes.js'
+import { purchaseRoutes } from './modules/purchases/routes.js'
+import { returnRoutes } from './modules/returns/routes.js'
+import { creditNoteRoutes, saleRoutes } from './modules/sales/routes.js'
+import { productRoutes, supplierRoutes, variantRoutes } from './modules/catalog/routes.js'
+import { offerRoutes, settingsRoutes } from './modules/settings/routes.js'
+import { stockRoutes } from './modules/stock/routes.js'
+import { tripRoutes } from './modules/trips/routes.js'
+import { userRoutes } from './modules/users/routes.js'
 
 export const app = new Hono().basePath('/api')
 
@@ -70,3 +70,6 @@ export const onError: ErrorHandler = async (err, c) => {
   return c.json({ error: { code: 'server_error', message: 'Something went wrong. Please try again.' } }, 500)
 }
 app.onError(onError)
+
+// Vercel's zero-config Hono runtime picks src/app.ts as the function entry and needs a default export.
+export default app

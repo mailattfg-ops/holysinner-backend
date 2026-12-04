@@ -1,12 +1,12 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { db } from '../src/db'
-import { stockMovements, supplierPayments } from '../src/db/schema'
-import { seed } from '../src/db/seed'
-import { allocateFifo } from '../src/shared/billing'
-import { buildSeed } from '../src/shared/seed'
-import type { Purchase, Supplier, Variant } from '../src/shared/types'
-import { call, json, login, OWNER } from './helpers'
+import { db } from '../src/db/index.js'
+import { stockMovements, supplierPayments } from '../src/db/schema.js'
+import { seed } from '../src/db/seed.js'
+import { allocateFifo } from '../src/shared/billing.js'
+import { buildSeed } from '../src/shared/seed.js'
+import type { Purchase, Supplier, Variant } from '../src/shared/types.js'
+import { call, json, login, OWNER } from './helpers.js'
 
 const PURCHASE = '9847055555' // u5, purchases
 const CASHIER = '9847033333' // no purchases

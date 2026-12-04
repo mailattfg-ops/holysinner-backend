@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { db } from '../src/db'
-import { auditLog, refreshTokens, users } from '../src/db/schema'
-import { REUSE_GRACE_MS } from '../src/modules/auth/service'
-import { seed } from '../src/db/seed'
-import { call, cookieOf, json, login, MANAGER, OWNER } from './helpers'
+import { db } from '../src/db/index.js'
+import { auditLog, refreshTokens, users } from '../src/db/schema.js'
+import { REUSE_GRACE_MS } from '../src/modules/auth/service.js'
+import { seed } from '../src/db/seed.js'
+import { call, cookieOf, json, login, MANAGER, OWNER } from './helpers.js'
 
 beforeAll(() => seed())
 

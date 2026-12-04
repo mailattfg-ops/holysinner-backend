@@ -1,4 +1,4 @@
-import { AppError } from './errors'
+import { AppError } from './errors.js'
 
 // The shop runs on Indian time; servers run on UTC. Month boundaries and labels must use IST.
 const IST = 330 * 60_000

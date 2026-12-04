@@ -1,6 +1,6 @@
 // Port of frontend/src/lib/billing.check.ts — the shared math must give identical results on the server.
 import { expect, it } from 'vitest'
-import { computeBill, ean13, gstRateFor, redeemablePoints, splitProfit } from '../src/shared/billing'
+import { computeBill, ean13, gstRateFor, redeemablePoints, splitProfit } from '../src/shared/billing.js'
 
 it('GST slabs', () => {
   expect(gstRateFor(2500)).toBe(5)

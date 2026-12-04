@@ -1,10 +1,10 @@
 import { hash, verify as verifyHash } from '@node-rs/argon2'
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm'
-import { db, type DB } from '../../db'
-import { refreshTokens, users } from '../../db/schema'
-import { signAccess } from '../../lib/auth'
-import { AppError, unauthorized } from '../../lib/errors'
+import { db, type DB } from '../../db/index.js'
+import { refreshTokens, users } from '../../db/schema.js'
+import { signAccess } from '../../lib/auth.js'
+import { AppError, unauthorized } from '../../lib/errors.js'
 
 export const MAX_FAILED = 5
 export const LOCK_MIN = 15

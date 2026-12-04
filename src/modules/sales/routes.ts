@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
-import { billsFor, READ } from '../../lib/access'
-import { authenticate, requireModule, type AppEnv } from '../../lib/auth'
-import { v } from '../../lib/validate'
-import { checkoutInput } from '../../shared/schemas'
-import { checkout, listCreditNotes, recentSales } from './service'
+import { billsFor, READ } from '../../lib/access.js'
+import { authenticate, requireModule, type AppEnv } from '../../lib/auth.js'
+import { v } from '../../lib/validate.js'
+import { checkoutInput } from '../../shared/schemas.js'
+import { checkout, listCreditNotes, recentSales } from './service.js'
 
 // Sales history feeds the dashboard, analytics, returns, customers and investors screens.
 export const saleRoutes = new Hono<AppEnv>()

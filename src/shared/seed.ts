@@ -1,8 +1,8 @@
-import { computeBill, ean13, gstRateFor, pointsEarned, variantSkus } from './billing'
+import { computeBill, ean13, gstRateFor, pointsEarned, variantSkus } from './billing.js'
 import type {
   AuditEntry, Category, Customer, Expense, Offer, Product, Purchase, ReturnEntry, Sale, SaleItem,
   SalaryPayment, Settings, ShopifyState, Supplier, Transfer, Trip, User, Variant, CreditNote, ModuleKey,
-} from './types'
+} from './types.js'
 
 // Deterministic RNG so every reset produces the same story.
 function rng(seed: number) {

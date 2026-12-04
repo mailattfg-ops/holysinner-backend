@@ -1,5 +1,5 @@
-import { app } from '../src/app'
-import { DEMO_PIN } from '../src/db/seed'
+import { app } from '../src/app.js'
+import { DEMO_PIN } from '../src/db/seed.js'
 
 // Demo users from shared/seed.ts
 export const OWNER = '9847011111' // u1 Arjun, all modules

@@ -1,9 +1,9 @@
 import { and, desc, inArray } from 'drizzle-orm'
-import { db } from '../../db'
-import { auditLog } from '../../db/schema'
-import { ACTION_MODULE } from '../../lib/access'
-import type { UserRow } from '../../lib/auth'
-import type { AuditEntry } from '../../shared/types'
+import { db } from '../../db/index.js'
+import { auditLog } from '../../db/schema.js'
+import { ACTION_MODULE } from '../../lib/access.js'
+import type { UserRow } from '../../lib/auth.js'
+import type { AuditEntry } from '../../shared/types.js'
 
 // The owner sees everything; others see the actions of the modules they have (see ACTION_MODULE). An Investor
 // doesn't see the share-split line: it names every holder's %, and investors see only their own share.
