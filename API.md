@@ -61,9 +61,9 @@ All endpoints live under **`/api`** on the same origin as the app: the Vite prox
 - **Who:** needs the refresh cookie.
 - **Used for:** getting a new access token. Each call rotates the cookie.
 - **Takes:** nothing (the cookie).
-- **Returns:** the same shape as login.
+- **Returns:** the same shape as login. With **no cookie at all** (first visit, after logout): 200 `{ user: null }`, meaning nobody is signed in.
 - **Errors:**
-  - 401 when the cookie is missing, expired or revoked.
+  - 401 when the cookie is expired, revoked or unknown.
   - Reused within 30 s of being rotated (another tab, a reload): 401 `refresh_raced`. Wait a moment and call refresh again; the browser will have the new cookie.
   - An old cookie reused more than 30 s after it was rotated is treated as stolen, and all of that user's sessions end.
 

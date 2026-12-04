@@ -89,6 +89,11 @@ describe('auth', () => {
     expect(both.map((r) => r.status).sort()).toEqual([200, 401])
   })
 
+  it('refresh with no cookie at all is a plain signed-out answer, not a 401', async () => {
+    const res = await call('/auth/refresh', { method: 'POST' })
+    expect([res.status, await json(res)]).toEqual([200, { user: null }])
+  })
+
   it('logout revokes the refresh cookie', async () => {
     const { cookie } = await login(OWNER)
     expect((await call('/auth/logout', { method: 'POST', cookie })).status).toBe(200)

@@ -22,7 +22,12 @@ export const authRoutes = new Hono<AppEnv>()
     const { phone, pin } = c.req.valid('json')
     return session(c, await login(phone, pin))
   })
-  .post('/refresh', async (c) => session(c, await refresh(getCookie(c, COOKIE))))
+  // No cookie at all is the normal signed-out start (first visit, after logout), not an error: answer it without a
+  // 401 so the browser console stays clean. A cookie that's bad, revoked or raced still gets its 401.
+  .post('/refresh', async (c) => {
+    const token = getCookie(c, COOKIE)
+    return token ? session(c, await refresh(token)) : c.json({ user: null })
+  })
   .post('/logout', async (c) => {
     await logout(getCookie(c, COOKIE))
     deleteCookie(c, COOKIE, cookieOpts)
